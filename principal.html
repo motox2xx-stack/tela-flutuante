@@ -1,1344 +1,474 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Guardian Shield — Início</title>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            border: none;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-        }
-
-        body {
-            background: #0F172A;
-            min-height: 100vh;
-            color: #FFFFFF;
-            overflow: hidden;
-        }
-
-        /* === BOTÃO DO MENU (CANTO SUPERIOR DIREITO) === */
-        .menu-btn-toggle {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            width: 44px;
-            height: 44px;
-            border-radius: 8px;
-            background: rgba(30, 41, 59, 0.8);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: #CBD5E1;
-            font-size: 20px;
-            cursor: pointer;
-            z-index: 901;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s ease;
-        }
-
-        .menu-btn-toggle:hover {
-            background: rgba(51, 65, 85, 0.9);
-        }
-
-        /* === BUSCA ABAIXO DO BOTÃO MENU === */
-        .busca-global {
-            position: fixed;
-            top: 70px;
-            right: 20px;
-            width: 260px;
-            z-index: 900;
-        }
-
-        .busca-global input {
-            width: 100%;
-            padding: 10px 14px 10px 38px;
-            background: rgba(30, 41, 59, 0.8);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 8px;
-            color: #CBD5E1;
-            font-size: 0.85rem;
-            outline: none;
-            transition: all 0.2s ease;
-        }
-
-        .busca-global input:focus {
-            border-color: rgba(59, 130, 246, 0.3);
-            background: rgba(30, 41, 59, 0.95);
-        }
-
-        .busca-global::before {
-            content: '🔍';
-            position: absolute;
-            left: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 14px;
-            opacity: 0.5;
-            pointer-events: none;
-        }
-
-        /* === MENU LATERAL DA DIREITA === */
-        .sidebar-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0, 0, 0, 0.5);
-            z-index: 998;
-            opacity: 0;
-            visibility: hidden;
-            transition: all 0.3s ease;
-        }
-
-        .sidebar-overlay.ativo {
-            opacity: 1;
-            visibility: visible;
-        }
-
-        .sidebar {
-            position: fixed;
-            top: 0;
-            right: 0;
-            width: 260px;
-            height: 100%;
-            background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%);
-            border-left: 1px solid rgba(255, 255, 255, 0.08);
-            z-index: 999;
-            transform: translateX(100%);
-            transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-            padding: 0;
-            overflow-y: auto;
-        }
-
-        .sidebar.ativo {
-            transform: translateX(0);
-        }
-
-        .sidebar-close {
-            position: absolute;
-            top: 16px;
-            right: 16px;
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
-            background: transparent;
-            color: #94A3B8;
-            font-size: 18px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-        }
-
-        .sidebar-close:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #FFFFFF;
-        }
-
-        .sidebar-header {
-            padding: 24px 20px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-            margin-top: 10px;
-        }
-
-        .sidebar-header h2 {
-            font-size: 1.15rem;
-            background: linear-gradient(135deg, #60A5FA, #3B82F6);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-            font-weight: 700;
-            margin-bottom: 4px;
-            letter-spacing: 0.5px;
-        }
-
-        .sidebar-header p {
-            font-size: 0.78rem;
-            color: #94A3B8;
-            letter-spacing: 0.3px;
-        }
-
-        .sidebar-nav {
-            padding: 16px 12px;
-        }
-
-        .sidebar-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 14px;
-            border-radius: 8px;
-            color: #CBD5E1;
-            font-size: 0.9rem;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            text-decoration: none;
-            margin-bottom: 2px;
-        }
-
-        .sidebar-item:hover {
-            background: rgba(59, 130, 246, 0.15);
-            color: #60A5FA;
-        }
-
-        .sidebar-item span:first-child {
-            font-size: 18px;
-            width: 24px;
-            text-align: center;
-        }
-
-        .sidebar-item.sair {
-            margin-top: 20px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            padding-top: 16px;
-            color: #EF4444;
-        }
-
-        /* === ÁREA DE CONVERSA (ÚNICA COLUNA) === */
-        .chat-container {
-            max-width: 900px;
-            margin: 0 auto;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        /* CABEÇALHO COM FOTO + CAPA + STATUS */
-        .chat-cabecalho-perfil {
-            padding: 0;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .perfil-capa {
-            height: 100px;
-            background: linear-gradient(135deg, #1E40AF, #3B82F6);
-        }
-
-        .perfil-info {
-            padding: 0 24px 16px;
-            display: flex;
-            align-items: flex-end;
-            gap: 16px;
-            margin-top: -40px;
-        }
-
-        .perfil-avatar {
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            background: rgba(59, 130, 246, 0.3);
-            border: 4px solid #0F172A;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 36px;
-            position: relative;
-            z-index: 1;
-        }
-
-        .perfil-avatar .status-indicador {
-            position: absolute;
-            bottom: 6px;
-            right: 6px;
-            width: 14px;
-            height: 14px;
-            border-radius: 50%;
-            border: 3px solid #0F172A;
-        }
-
-        .status-indicador.online { background: #22C55E; }
-        .status-indicador.ocupado { background: #F59E0B; }
-        .status-indicador.ausente { background: #64748B; }
-
-        .perfil-dados {
-            padding-bottom: 8px;
-        }
-
-        .perfil-nome {
-            font-size: 1.1rem;
-            font-weight: 600;
-            margin-bottom: 2px;
-        }
-
-        .perfil-status {
-            font-size: 0.8rem;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .perfil-status.disponivel { color: #22C55E; }
-        .perfil-status.ocupado { color: #F59E0B; }
-        .perfil-status.ausente { color: #64748B; }
-
-        /* ÁREA DE MENSAGENS */
-        .chat-area {
-            flex: 1;
-            overflow-y: auto;
-            padding: 24px;
-        }
-
-        .sem-mensagens {
-            text-align: center;
-            padding: 80px 20px;
-            color: #64748B;
-            font-size: 0.9rem;
-        }
-
-        .sem-mensagens .dica-chat {
-            font-size: 0.8rem;
-            margin-top: 8px;
-            opacity: 0.5;
-        }
-
-        .sem-resultados {
-            text-align: center;
-            padding: 40px 20px;
-            color: #64748B;
-            font-size: 0.85rem;
-            display: none;
-        }
-
-        /* MENSAGENS */
-        .mensagem {
-            max-width: 65%;
-            padding: 10px 14px;
-            border-radius: 16px;
-            margin-bottom: 12px;
-            font-size: 0.9rem;
-            line-height: 1.4;
-            position: relative;
-            transition: all 0.15s ease;
-        }
-
-        .mensagem.recebida {
-            background: rgba(30, 41, 59, 0.8);
-            border-bottom-left-radius: 4px;
-        }
-
-        .mensagem.enviada {
-            background: rgba(59, 130, 246, 0.2);
-            border-bottom-right-radius: 4px;
-            margin-left: auto;
-        }
-
-        .mensagem .texto-mensagem {
-            word-wrap: break-word;
-        }
-
-        .mensagem .hora {
-            font-size: 0.65rem;
-            opacity: 0.5;
-            margin-top: 4px;
-            text-align: right;
-        }
-
-        /* MENSAGEM CITADA (RESPOSTA) */
-        .mensagem-citada {
-            padding: 6px 10px;
-            margin-bottom: 6px;
-            border-left: 3px solid #60A5FA;
-            background: rgba(96, 165, 250, 0.08);
-            border-radius: 4px;
-            font-size: 0.8rem;
-            color: #94A3B8;
-            opacity: 0.9;
-        }
-
-        /* OPÇÕES DA MENSAGEM */
-        .mensagem-mais {
-            position: absolute;
-            top: 6px;
-            right: 8px;
-            opacity: 0;
-            color: #64748B;
-            cursor: pointer;
-            font-size: 14px;
-            transition: opacity 0.15s ease;
-            width: 20px;
-            height: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 4px;
-        }
-
-        .mensagem:hover .mensagem-mais {
-            opacity: 1;
-        }
-
-        .mensagem-mais:hover {
-            background: rgba(255, 255, 255, 0.06);
-        }
-
-        /* MENU DE OPÇÕES DA MENSAGEM */
-        .menu-mensagem-acoes {
-            position: absolute;
-            top: 28px;
-            right: 4px;
-            background: #1E293B;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 6px;
-            padding: 4px 0;
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
-            z-index: 50;
-            display: none;
-            min-width: 130px;
-        }
-
-        .menu-mensagem-acoes.ativo {
-            display: block;
-        }
-
-        .menu-mensagem-item {
-            padding: 6px 12px;
-            font-size: 0.8rem;
-            color: #CBD5E1;
-            cursor: pointer;
-            transition: all 0.1s ease;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .menu-mensagem-item:hover {
-            background: rgba(59, 130, 246, 0.15);
-            color: #60A5FA;
-        }
-
-        /* ÁREA DE RESPOSTA CITADA */
-        .resposta-citada {
-            padding: 8px 12px;
-            background: rgba(96, 165, 250, 0.08);
-            border-left: 3px solid #60A5FA;
-            border-radius: 6px;
-            margin: 0 24px 8px;
-            display: none;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .resposta-citada.ativo {
-            display: flex;
-        }
-
-        .resposta-citada .texto-citado {
-            font-size: 0.8rem;
-            color: #94A3B8;
-            opacity: 0.9;
-        }
-
-        .resposta-citada .fechar-citacao {
-            color: #64748B;
-            cursor: pointer;
-            font-size: 14px;
-            line-height: 1;
-            opacity: 0.6;
-        }
-
-        .resposta-citada .fechar-citacao:hover {
-            opacity: 1;
-        }
-
-        /* ÁREA DE DIGITAÇÃO */
-        .input-area {
-            padding: 16px 24px 24px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-        }
-
-        .input-wrapper {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            padding: 10px 14px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            position: relative;
-        }
-
-        .linha-input {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .btn-mais {
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
-            background: rgba(59, 130, 246, 0.2);
-            color: #60A5FA;
-            font-size: 18px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-            border: none;
-            flex-shrink: 0;
-        }
-
-        .btn-mais:hover {
-            background: rgba(59, 130, 246, 0.35);
-        }
-
-        .linha-input input {
-            flex: 1;
-            background: transparent;
-            border: none;
-            color: #FFFFFF;
-            font-size: 0.9rem;
-            outline: none;
-            padding: 4px 0;
-        }
-
-        .btn-enviar {
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
-            background: #3B82F6;
-            color: white;
-            font-size: 16px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-            border: none;
-            flex-shrink: 0;
-        }
-
-        .btn-enviar:hover {
-            background: #2563EB;
-        }
-
-        /* MENU DE AÇÕES */
-        .menu-acoes {
-            position: absolute;
-            bottom: 56px;
-            left: 0;
-            background: #1E293B;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 10px;
-            padding: 8px 0;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-            z-index: 100;
-            display: none;
-            min-width: 180px;
-        }
-
-        .menu-acoes.ativo {
-            display: block;
-        }
-
-        .menu-acao-item {
-            padding: 10px 16px;
-            color: #CBD5E1;
-            font-size: 0.85rem;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            transition: all 0.15s ease;
-        }
-
-        .menu-acao-item:hover {
-            background: rgba(59, 130, 246, 0.15);
-            color: #60A5FA;
-        }
-
-        /* ✅ NOTIFICAÇÃO FLUTUANTE DE CHAMADA */
-        .notificacao-chamada {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%) scale(0.8);
-            background: rgba(15, 23, 42, 0.95);
-            border: 2px solid #22c55e;
-            border-radius: 20px;
-            padding: 2.5rem;
-            text-align: center;
-            z-index: 99999;
-            opacity: 0;
-            pointer-events: none;
-            transition: all 0.4s ease;
-            box-shadow: 0 0 60px rgba(34, 197, 94, 0.2);
-        }
-
-        .notificacao-chamada.ativo {
-            opacity: 1;
-            pointer-events: auto;
-            transform: translate(-50%, -50%) scale(1);
-        }
-
-        .notificacao-chamada .icone-chamada {
-            font-size: 3rem;
-            margin-bottom: 1rem;
-            animation: pulsar 1.5s infinite ease-in-out;
-        }
-
-        .notificacao-chamada h3 {
-            font-size: 1.4rem;
-            margin-bottom: 0.5rem;
-            color: white;
-        }
-
-        .notificacao-chamada .quem-chama {
-            font-size: 1.1rem;
-            color: #94a3b8;
-            margin-bottom: 1.5rem;
-        }
-
-        .notificacao-chamada .botoes-notificacao {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-        }
-
-        .notificacao-chamada button {
-            padding: 0.75rem 1.5rem;
-            border: none;
-            border-radius: 10px;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
-        .notificacao-chamada .btn-aceitar {
-            background: #22c55e;
-            color: white;
-        }
-
-        .notificacao-chamada .btn-recusar {
-            background: #ef4444;
-            color: white;
-        }
-
-        @keyframes pulsar {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.7; transform: scale(1.1); }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guardian Shield — Início</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; }
+body { background:#0F172A; height:100vh; color:#fff; overflow:hidden; }
+button { font:inherit; color:inherit; border:none; background:none; cursor:pointer; }
+[hidden] { display:none !important; }
+:focus-visible { outline:2px solid #60A5FA; outline-offset:2px; }
+
+.menu-btn-toggle { position:fixed; top:20px; right:20px; width:44px; height:44px; border-radius:8px; background:rgba(30,41,59,.8); border:1px solid rgba(255,255,255,.1); font-size:20px; z-index:901; }
+.busca-global { position:fixed; top:70px; right:20px; width:260px; z-index:900; }
+.busca-global input { width:100%; padding:10px 14px 10px 38px; background:rgba(30,41,59,.8); border:1px solid rgba(255,255,255,.08); border-radius:8px; color:#CBD5E1; font-size:.85rem; outline:none; }
+.busca-global input:focus { border-color:rgba(59,130,246,.4); }
+.busca-global::before { content:'🔍'; position:absolute; left:12px; top:50%; transform:translateY(-50%); font-size:14px; opacity:.5; pointer-events:none; }
+
+.sidebar-overlay { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:998; opacity:0; visibility:hidden; transition:all .3s; }
+.sidebar-overlay.ativo { opacity:1; visibility:visible; }
+.sidebar { position:fixed; top:0; right:0; width:270px; height:100%; background:linear-gradient(180deg,#1E293B,#0F172A); border-left:1px solid rgba(255,255,255,.08); z-index:999; transform:translateX(100%); transition:transform .35s cubic-bezier(.4,0,.2,1); overflow-y:auto; }
+.sidebar.ativo { transform:translateX(0); }
+.sidebar-close { position:absolute; top:16px; right:16px; width:32px; height:32px; border-radius:6px; color:#94A3B8; font-size:18px; }
+.sidebar-close:hover { background:rgba(255,255,255,.08); color:#fff; }
+.sidebar-header { padding:24px 20px; border-bottom:1px solid rgba(255,255,255,.06); margin-top:10px; }
+.sidebar-header h2 { font-size:1.15rem; background:linear-gradient(135deg,#60A5FA,#3B82F6); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:4px; }
+.sidebar-header p { font-size:.78rem; color:#94A3B8; }
+.sidebar-nav { padding:12px; }
+.sidebar-item { display:flex; align-items:center; gap:12px; padding:11px 14px; border-radius:8px; color:#CBD5E1; font-size:.9rem; text-decoration:none; width:100%; text-align:left; }
+.sidebar-item:hover { background:rgba(59,130,246,.15); color:#60A5FA; }
+.sidebar-item.sair { color:#EF4444; margin-top:8px; border-top:1px solid rgba(255,255,255,.06); padding-top:14px; }
+.sb-titulo { font-size:.7rem; text-transform:uppercase; letter-spacing:.5px; color:#64748B; padding:14px 14px 6px; }
+.sb-contato { display:flex; align-items:center; gap:10px; padding:9px 14px; border-radius:8px; cursor:pointer; font-size:.88rem; }
+.sb-contato:hover, .sb-contato.ativo { background:rgba(59,130,246,.15); }
+.sb-contato .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mini-av { width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg,#3B82F6,#1D4ED8); display:grid; place-items:center; font-size:.8rem; font-weight:700; flex-shrink:0; }
+.badge { background:#EF4444; border-radius:10px; font-size:.7rem; padding:1px 7px; }
+.vazio-sb { color:#64748B; font-size:.8rem; padding:6px 14px; }
+
+.chat-container { max-width:900px; margin:0 auto; height:100vh; display:flex; flex-direction:column; }
+.perfil-capa { height:100px; background:linear-gradient(135deg,#1E40AF,#3B82F6); }
+.perfil-info { padding:0 24px 16px; display:flex; align-items:flex-end; gap:16px; margin-top:-40px; border-bottom:1px solid rgba(255,255,255,.06); }
+.perfil-avatar { width:80px; height:80px; border-radius:50%; background:#1E3A8A; border:4px solid #0F172A; display:grid; place-items:center; font-size:30px; font-weight:700; position:relative; z-index:1; }
+.dot { position:absolute; bottom:6px; right:6px; width:14px; height:14px; border-radius:50%; border:3px solid #0F172A; background:#475569; }
+.disponivel { color:#22C55E; } .ocupado { color:#F59E0B; } .ausente { color:#64748B; }
+.dot.disponivel { background:#22C55E; } .dot.ocupado { background:#F59E0B; } .dot.ausente { background:#64748B; }
+.perfil-dados { padding-bottom:8px; }
+.perfil-nome { font-size:1.1rem; font-weight:600; margin-bottom:2px; }
+.perfil-status { font-size:.8rem; }
+
+.chat-area { flex:1; overflow-y:auto; padding:24px; }
+.sem-mensagens, .sem-resultados { text-align:center; padding:70px 20px; color:#64748B; font-size:.9rem; }
+.mensagem { max-width:65%; width:fit-content; padding:10px 14px; border-radius:16px; margin-bottom:12px; font-size:.9rem; line-height:1.4; position:relative; }
+.mensagem.recebida { background:rgba(30,41,59,.8); border-bottom-left-radius:4px; }
+.mensagem.enviada { background:rgba(59,130,246,.25); border-bottom-right-radius:4px; margin-left:auto; }
+.texto-mensagem { word-break:break-word; padding-right:14px; }
+.hora { font-size:.65rem; opacity:.5; margin-top:4px; text-align:right; }
+.mensagem-citada { padding:6px 10px; margin-bottom:6px; border-left:3px solid #60A5FA; background:rgba(96,165,250,.08); border-radius:4px; font-size:.8rem; color:#94A3B8; }
+.mensagem-mais { position:absolute; top:6px; right:8px; opacity:0; color:#94A3B8; cursor:pointer; width:20px; height:20px; display:grid; place-items:center; border-radius:4px; }
+.mensagem:hover .mensagem-mais { opacity:1; }
+.menu-mensagem-acoes { position:absolute; top:28px; right:4px; background:#1E293B; border:1px solid rgba(255,255,255,.08); border-radius:6px; padding:4px 0; box-shadow:0 6px 20px rgba(0,0,0,.35); z-index:50; display:none; min-width:130px; }
+.menu-mensagem-acoes.ativo { display:block; }
+.menu-mensagem-item { padding:7px 12px; font-size:.8rem; color:#CBD5E1; cursor:pointer; }
+.menu-mensagem-item:hover { background:rgba(59,130,246,.15); color:#60A5FA; }
+
+.resposta-citada { margin:0 24px 8px; padding:8px 12px; background:rgba(96,165,250,.08); border-left:3px solid #60A5FA; border-radius:6px; display:flex; justify-content:space-between; gap:10px; font-size:.8rem; color:#94A3B8; }
+.input-area { padding:14px 24px 22px; border-top:1px solid rgba(255,255,255,.06); }
+.input-wrapper { display:flex; align-items:center; gap:10px; padding:10px 14px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08); border-radius:12px; position:relative; }
+.btn-mais, .btn-enviar { width:32px; height:32px; border-radius:6px; flex-shrink:0; font-size:16px; }
+.btn-mais { background:rgba(59,130,246,.2); color:#60A5FA; font-size:18px; }
+.btn-enviar { background:#3B82F6; }
+.input-wrapper input { flex:1; background:transparent; border:none; color:#fff; font-size:.9rem; outline:none; padding:4px 0; }
+.menu-acoes { position:absolute; bottom:56px; left:0; background:#1E293B; border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:8px 0; box-shadow:0 10px 30px rgba(0,0,0,.35); z-index:100; display:none; min-width:200px; }
+.menu-acoes.ativo { display:block; }
+.menu-acao-item { padding:10px 16px; color:#CBD5E1; font-size:.85rem; cursor:pointer; }
+.menu-acao-item:hover { background:rgba(59,130,246,.15); color:#60A5FA; }
+
+#painelChamada { position:fixed; bottom:24px; right:24px; width:300px; background:#000; border:1px solid rgba(255,255,255,.15); border-radius:14px; overflow:hidden; z-index:10000; box-shadow:0 10px 40px rgba(0,0,0,.5); }
+#videoRemoto { width:100%; max-height:240px; background:#000; display:block; }
+#videoLocal { position:absolute; top:8px; right:8px; width:80px; border-radius:6px; border:2px solid rgba(255,255,255,.3); }
+.barra-chamada { display:flex; gap:8px; padding:8px; background:#0F172A; }
+.barra-chamada button { flex:1; padding:8px; border-radius:8px; font-size:.8rem; background:rgba(255,255,255,.08); }
+.barra-chamada .vermelho { background:#EF4444; }
+#modalChamada { position:fixed; inset:0; background:rgba(0,0,0,.6); display:grid; place-items:center; z-index:99999; }
+.cartao { background:rgba(15,23,42,.97); border:2px solid #22C55E; border-radius:20px; padding:2.2rem 2.5rem; text-align:center; box-shadow:0 0 60px rgba(34,197,94,.2); }
+.cartao .ico { font-size:3rem; animation:pulsar 1.5s infinite; }
+.cartao p { color:#94A3B8; margin:.5rem 0 1.4rem; }
+.cartao button { padding:.7rem 1.4rem; border-radius:10px; font-weight:600; margin:0 6px; }
+@keyframes pulsar { 50% { opacity:.6; transform:scale(1.1); } }
+.toast { position:fixed; left:50%; bottom:1.5rem; transform:translate(-50%,20px); background:#0B1220; border:1px solid rgba(255,255,255,.12); padding:.7rem 1.1rem; border-radius:10px; font-size:.85rem; opacity:0; pointer-events:none; transition:all .25s; z-index:100000; max-width:90vw; text-align:center; }
+.toast.vis { opacity:1; transform:translate(-50%,0); }
+</style>
 </head>
 <body>
 
-    <!-- BUSCA ABAIXO DO BOTÃO MENU -->
-    <div class="busca-global">
-        <input type="text" id="buscaInput" placeholder="Buscar mensagens...">
-    </div>
+<div class="busca-global"><input type="text" id="buscaInput" placeholder="Buscar mensagens..." aria-label="Buscar mensagens"></div>
+<button class="menu-btn-toggle" id="menuToggleBtn" title="Abrir menu">☰</button>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-    <!-- BOTÃO ABRIR MENU -->
-    <button class="menu-btn-toggle" id="menuToggleBtn" title="Abrir menu">☰</button>
+<aside class="sidebar" id="sidebar">
+    <button class="sidebar-close" id="sidebarClose" title="Fechar menu">×</button>
+    <div class="sidebar-header"><h2>🛡️ Guardian Shield</h2><p>Sistema de Comunicação P2P</p></div>
+    <nav class="sidebar-nav">
+        <a href="perfil.html" class="sidebar-item">👤 Perfil</a>
+        <a href="contato.html" class="sidebar-item">👥 Contatos</a>
+        <a href="tela-flutuante.html" target="_blank" rel="noopener" class="sidebar-item">🪟 Tela Flutuante</a>
+        <button class="sidebar-item" id="menuAjuda">❓ Ajuda</button>
+        <div class="sb-titulo">Conversas</div>
+        <div id="listaContatos"></div>
+        <button class="sidebar-item sair" id="btnSair">🚪 Sair da Conta</button>
+    </nav>
+</aside>
 
-    <!-- MENU LATERAL DA DIREITA -->
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
-
-    <aside class="sidebar" id="sidebar">
-        <button class="sidebar-close" id="sidebarClose" title="Fechar menu">×</button>
-
-        <div class="sidebar-header">
-            <h2>🛡️ Guardian Shield</h2>
-            <p>Sistema de Comunicação P2P</p>
-        </div>
-
-        <nav class="sidebar-nav">
-            <div class="sidebar-item" id="menuInicio">
-                <span>🏠</span>
-                <span>Início</span>
-            </div>
-            <a href="perfil.html" class="sidebar-item">
-                <span>👤</span>
-                <span>Perfil</span>
-            </a>
-            <div class="sidebar-item" id="menuTelaFlutuante">
-                <span>🪟</span>
-                <span>Tela Flutuante</span>
-            </div>
-            <a href="contato.html" class="sidebar-item">
-                <span>👥</span>
-                <span>Contatos</span>
-            </a>
-            <div class="sidebar-item" id="menuAjuda">
-                <span>❓</span>
-                <span>Ajuda</span>
-            </div>
-            <a href="index.html" class="sidebar-item sair">
-                <span>🚪</span>
-                <span>Sair da Conta</span>
-            </a>
-        </nav>
-    </aside>
-
-    <!-- ÁREA PRINCIPAL DE CONVERSA -->
-    <div class="chat-container">
-        <!-- CABEÇALHO: Capa + Foto + Status -->
-        <div class="chat-cabecalho-perfil" id="cabecalhoPerfil">
-            <div class="perfil-capa"></div>
-            <div class="perfil-info">
-                <div class="perfil-avatar" id="perfilAvatar">
-                    👤
-                    <div class="status-indicador online" id="statusIndicador"></div>
-                </div>
-                <div class="perfil-dados">
-                    <div class="perfil-nome" id="perfilNome">Selecione um contato</div>
-                    <div class="perfil-status disponivel" id="perfilStatus">● Disponível</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ÁREA DE MENSAGENS -->
-        <div class="chat-area" id="chatArea">
-            <div class="sem-mensagens" id="semMensagens">
-                <p>📭 Selecione um contato em "Contatos" no menu</p>
-                <p class="dica-chat">Clique no botão ☰ → Contatos para começar</p>
-            </div>
-            <div class="sem-resultados" id="semResultados">
-                <p>Nenhuma mensagem encontrada</p>
-            </div>
-        </div>
-
-        <!-- RESPOSTA CITADA -->
-        <div class="resposta-citada" id="respostaCitada">
-            <span class="texto-citado" id="textoCitado"></span>
-            <span class="fechar-citacao" id="fecharCitacao" title="Cancelar resposta">×</span>
-        </div>
-
-        <!-- ÁREA DE DIGITAÇÃO -->
-        <div class="input-area">
-            <div class="input-wrapper">
-                <div class="linha-input">
-                    <button class="btn-mais" id="btnMais" title="Mais ações">+</button>
-
-                    <!-- MENU DE AÇÕES -->
-                    <div class="menu-acoes" id="menuAcoes">
-                        <div class="menu-acao-item" id="acaoLigar">📞 Iniciar Chamada</div>
-                        <div class="menu-acao-item" id="acaoWebcam">📷 Abrir Webcam</div>
-                        <div class="menu-acao-item" id="acaoTela">🖥️ Compartilhar Tela</div>
-                        <div class="menu-acao-item" id="acaoAudio">🎙️ Chamada de Áudio</div>
-                        <div class="menu-acao-item" id="acaoArquivo">📤 Arquivo</div>
-                    </div>
-
-                    <input type="text" id="mensagemInput" placeholder="Digite sua mensagem...">
-                    <button class="btn-enviar" id="btnEnviar" title="Enviar">➤</button>
-                </div>
+<div class="chat-container">
+    <div>
+        <div class="perfil-capa"></div>
+        <div class="perfil-info">
+            <div class="perfil-avatar" id="perfilAvatar">👤<div class="dot" id="statusDot"></div></div>
+            <div class="perfil-dados">
+                <div class="perfil-nome" id="perfilNome">Selecione um contato</div>
+                <div class="perfil-status" id="perfilStatus"></div>
             </div>
         </div>
     </div>
 
-    <!-- ✅ BOLINHA FLUTUANTE -->
-    <div id="botaoFlutuante" style="
-        position: fixed;
-        bottom: 24px;
-        right: 24px;
-        width: 60px;
-        height: 60px;
-        border-radius: 50%;
-        background: radial-gradient(circle, #3B82F6 0%, #1D4ED8 100%);
-        border: 3px solid rgba(255,255,255,0.2);
-        box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
-        z-index: 10000;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 24px;
-        transition: all 0.3s ease;
-    ">👤</div>
-
-    <!-- ✅ PAINEL FLUTUANTE -->
-    <div id="painelFlutuante" style="
-        position: fixed;
-        bottom: 100px;
-        right: 24px;
-        background: rgba(15, 23, 42, 0.95);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 16px;
-        padding: 1.25rem;
-        z-index: 10001;
-        display: none;
-        flex-direction: column;
-        gap: 0.85rem;
-        width: 300px;
-        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
-    ">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="font-weight: 600; font-size: 0.9rem;">🎛️ Sala P2P</span>
-            <button id="fecharPainel" style="background: transparent; border: none; color: #94A3B8; font-size: 20px; cursor: pointer; line-height: 1;">×</button>
-        </div>
-        <div style="display: flex; justify-content: center; gap: 1rem; padding: 0.5rem 0;">
-            <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(59,130,246,0.3); display: flex; align-items: center; justify-content: center; font-size: 20px; border: 2px solid #3B82F6;">V</div>
-            <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(148,163,184,0.2); display: flex; align-items: center; justify-content: center; font-size: 20px; border: 2px solid #475569;">A</div>
-        </div>
-        <p style="text-align:center; font-size:0.8rem; color:#CBD5E1; margin:-0.5rem 0 0.5rem;">Você ↔ Amigo <span style="color:#22C55E;">● Conectado</span></p>
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem;">
-            <button id="painelBtnContatos" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.6rem 0.3rem; color: #CBD5E1; cursor: pointer; font-size: 0.7rem;">👥<br>Contatos</button>
-            <button id="painelBtnChat" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.6rem 0.3rem; color: #CBD5E1; cursor: pointer; font-size: 0.7rem;">💬<br>Chat</button>
-            <button style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.6rem 0.3rem; color: #CBD5E1; cursor: pointer; font-size: 0.7rem;">🔇<br>Mudo</button>
-            <button style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.6rem 0.3rem; color: #CBD5E1; cursor: pointer; font-size: 0.7rem;">🔒<br>Travar</button>
-            <button style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.6rem 0.3rem; color: #CBD5E1; cursor: pointer; font-size: 0.7rem;">📷<br>Câmera</button>
-            <button style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.6rem 0.3rem; color: #CBD5E1; cursor: pointer; font-size: 0.7rem;">🖥️<br>Tela</button>
-            <button style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 0.6rem 0.3rem; color: #CBD5E1; cursor: pointer; font-size: 0.7rem;">📸<br>Foto</button>
-            <button id="painelBtnSair" style="background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.2); border-radius: 8px; padding: 0.6rem 0.3rem; color: #EF4444; cursor: pointer; font-size: 0.7rem;">🚪<br>Sair</button>
-        </div>
-        <div style="display:flex; align-items:center; gap:0.5rem; margin-top:0.25rem;">
-            <span>🔊</span>
-            <input type="range" style="flex:1; accent-color:#3B82F6;" value="75">
-            <span style="font-size:0.75rem; color:#94A3B8; width:35px; text-align:right;">75%</span>
-        </div>
+    <div class="chat-area" id="chatArea">
+        <div class="sem-mensagens" id="semMsgs"><p>📭 Escolha um contato em ☰ → Conversas</p></div>
+        <div class="sem-resultados" id="semRes" hidden><p>Nenhuma mensagem encontrada</p></div>
     </div>
 
-    <!-- ✅ NOTIFICAÇÃO FLUTUANTE DE CHAMADA -->
-    <div class="notificacao-chamada" id="notificacaoChamada">
-        <div class="conteudo-notificacao">
-            <div class="icone-chamada">📞</div>
-            <h3>Chamada Entrante</h3>
-            <p class="quem-chama">Amigo</p>
-            <div class="botoes-notificacao">
-                <button class="btn-aceitar" id="btnAceitarChamada">✅ Aceitar</button>
-                <button class="btn-recusar" id="btnRecusarChamada">❌ Recusar</button>
+    <div class="resposta-citada" id="respostaCitada" hidden>
+        <span id="textoCitado"></span>
+        <button id="fecharCitacao" title="Cancelar resposta">×</button>
+    </div>
+
+    <div class="input-area">
+        <div class="input-wrapper">
+            <button class="btn-mais" id="btnMais" title="Mais ações">+</button>
+            <div class="menu-acoes" id="menuAcoes">
+                <div class="menu-acao-item" id="acaoAudio">📞 Chamada de áudio</div>
+                <div class="menu-acao-item" id="acaoVideo">📷 Chamada de vídeo (webcam)</div>
+                <div class="menu-acao-item" id="acaoTela">🖥️ Compartilhar tela</div>
             </div>
+            <input type="text" id="mensagemInput" placeholder="Digite sua mensagem..." maxlength="2000" autocomplete="off">
+            <button class="btn-enviar" id="btnEnviar" title="Enviar">➤</button>
         </div>
     </div>
+</div>
 
-    <script>
-        // ==========================================
-        // 🔗 SINCRONIZAÇÃO COM TELA FLUTUANTE
-        // ==========================================
-        const canalFlutuante = new BroadcastChannel('gs_sincronizacao');
-        let janelaFlutuanteAberta = null;
+<div id="painelChamada" hidden>
+    <video id="videoRemoto" autoplay playsinline></video>
+    <video id="videoLocal" autoplay playsinline muted hidden></video>
+    <div class="barra-chamada">
+        <button id="btnMudo">🎤 Mudo</button>
+        <button id="desligar" class="vermelho">⏹ Desligar</button>
+    </div>
+</div>
 
-        function avisarFlutuante(tipo, dados) {
-            if (janelaFlutuanteAberta && !janelaFlutuanteAberta.closed) {
-                canalFlutuante.postMessage({ tipo, dados, origem: 'principal' });
-            }
+<div id="modalChamada" hidden>
+    <div class="cartao">
+        <div class="ico">📞</div>
+        <h3>Chamada recebida</h3>
+        <p id="quem"></p>
+        <button id="aceitar" style="background:#22C55E">✅ Aceitar</button>
+        <button id="recusar" style="background:#EF4444">❌ Recusar</button>
+    </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const sb = supabase.createClient('https://anvdihxzwvbpomejydid.supabase.co', 'sb_publishable_3OliyDBDFdpD_skoxIx-EQ_2eRE1tme');
+const $ = (id) => document.getElementById(id);
+const area = $('chatArea');
+const contatos = new Map(), naoLidas = new Map(), vistas = new Set();
+const ST = { online: ['● Disponível', 'disponivel'], busy: ['● Ocupado', 'ocupado'], away: ['● Ausente', 'ausente'] };
+let me = null, meuNome = 'Eu', atual = null, citando = null;
+let peer = null, chamada = null, pendente = null, streamLocal = null, timerChamada = null;
+
+function toast(t) {
+    const el = $('toast'); el.textContent = t; el.classList.add('vis');
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('vis'), 3000);
+}
+const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const ini = (n) => (n || '?').trim().charAt(0).toUpperCase();
+
+/* ---------- Menu lateral ---------- */
+const abrirMenu = () => { $('sidebar').classList.add('ativo'); $('sidebarOverlay').classList.add('ativo'); };
+const fecharMenu = () => { $('sidebar').classList.remove('ativo'); $('sidebarOverlay').classList.remove('ativo'); };
+$('menuToggleBtn').addEventListener('click', abrirMenu);
+$('sidebarClose').addEventListener('click', fecharMenu);
+$('sidebarOverlay').addEventListener('click', fecharMenu);
+$('menuAjuda').addEventListener('click', () => {
+    fecharMenu();
+    alert('Ajuda:\n\n• ☰ → Conversas: escolha com quem falar\n• ⋯ na mensagem: Copiar ou Responder\n• Busca abaixo do ☰: procura nas mensagens\n• Botão + : chamada de áudio, vídeo ou tela');
+});
+$('btnMais').addEventListener('click', (e) => { e.stopPropagation(); $('menuAcoes').classList.toggle('ativo'); });
+document.addEventListener('click', () => {
+    $('menuAcoes').classList.remove('ativo');
+    document.querySelectorAll('.menu-mensagem-acoes').forEach((m) => m.classList.remove('ativo'));
+});
+$('menuAcoes').addEventListener('click', (e) => e.stopPropagation());
+
+/* ---------- Contatos ---------- */
+async function carregarContatos() {
+    const { data: reqs, error } = await sb.from('friend_requests').select('sender_id, recipient_id')
+        .eq('status', 'accepted').or(`sender_id.eq.${me.id},recipient_id.eq.${me.id}`);
+    if (error) return toast('Erro ao carregar contatos: ' + error.message);
+    const ids = [...new Set((reqs || []).map((r) => (r.sender_id === me.id ? r.recipient_id : r.sender_id)))];
+    contatos.clear();
+    if (ids.length) {
+        const { data: perfis } = await sb.from('profiles').select('id, name, status').in('id', ids);
+        (perfis || []).forEach((p) => contatos.set(p.id, { id: p.id, nome: p.name || 'Usuário', status: p.status }));
+    }
+    desenharLista();
+}
+
+function desenharLista() {
+    const box = $('listaContatos'); box.innerHTML = '';
+    if (!contatos.size) {
+        const d = document.createElement('div'); d.className = 'vazio-sb';
+        d.textContent = 'Nenhum contato ainda.'; box.appendChild(d); return;
+    }
+    [...contatos.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach((c) => {
+        const el = document.createElement('div');
+        el.className = 'sb-contato' + (atual && atual.id === c.id ? ' ativo' : '');
+        const av = document.createElement('div'); av.className = 'mini-av'; av.textContent = ini(c.nome);
+        const n = document.createElement('span'); n.className = 'n'; n.textContent = c.nome;
+        el.append(av, n);
+        const q = naoLidas.get(c.id);
+        if (q) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = q; el.appendChild(b); }
+        el.addEventListener('click', () => { abrir(c.id); fecharMenu(); });
+        box.appendChild(el);
+    });
+}
+
+/* ---------- Mensagens ---------- */
+function copiar(texto) {
+    const ok = () => toast('✅ Mensagem copiada!');
+    const alt = () => {
+        const t = document.createElement('textarea'); t.value = texto; document.body.appendChild(t); t.select();
+        try { document.execCommand('copy'); ok(); } catch (e) { toast('Não foi possível copiar'); }
+        t.remove();
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(texto).then(ok).catch(alt); else alt();
+}
+
+function citar(texto) {
+    citando = texto;
+    $('textoCitado').textContent = texto.length > 60 ? texto.slice(0, 60) + '...' : texto;
+    $('respostaCitada').hidden = false;
+    $('mensagemInput').focus();
+}
+$('fecharCitacao').addEventListener('click', () => { citando = null; $('respostaCitada').hidden = true; });
+
+function filtrar() {
+    const t = $('buscaInput').value.toLowerCase().trim(); let n = 0;
+    area.querySelectorAll('.mensagem').forEach((m) => {
+        const ok = !t || m.querySelector('.texto-mensagem').textContent.toLowerCase().includes(t);
+        m.style.display = ok ? '' : 'none'; if (ok) n++;
+    });
+    $('semRes').hidden = !t || n > 0;
+}
+$('buscaInput').addEventListener('input', filtrar);
+
+function bolha(m) {
+    if (vistas.has(m.id)) return;
+    vistas.add(m.id);
+    const sou = m.sender_id === me.id;
+    const d = document.createElement('div'); d.className = 'mensagem ' + (sou ? 'enviada' : 'recebida');
+    if (m.reply_text) { const q = document.createElement('div'); q.className = 'mensagem-citada'; q.textContent = m.reply_text; d.appendChild(q); }
+    const t = document.createElement('div'); t.className = 'texto-mensagem'; t.textContent = m.text;
+    const h = document.createElement('div'); h.className = 'hora'; h.textContent = hora(m.created_at) + (sou ? ' ✓' : '');
+    const mais = document.createElement('span'); mais.className = 'mensagem-mais'; mais.textContent = '⋯';
+    const menu = document.createElement('div'); menu.className = 'menu-mensagem-acoes';
+    [['📋 Copiar', () => copiar(m.text)], ['↩️ Responder', () => citar(m.text)]].forEach(([r, f]) => {
+        const i = document.createElement('div'); i.className = 'menu-mensagem-item'; i.textContent = r;
+        i.onclick = () => { menu.classList.remove('ativo'); f(); }; menu.appendChild(i);
+    });
+    mais.onclick = (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.menu-mensagem-acoes').forEach((x) => { if (x !== menu) x.classList.remove('ativo'); });
+        menu.classList.toggle('ativo');
+    };
+    menu.onclick = (e) => e.stopPropagation();
+    d.append(t, h, mais, menu);
+    $('semMsgs').hidden = true;
+    area.appendChild(d); area.scrollTop = area.scrollHeight; filtrar();
+}
+
+async function abrir(id) {
+    const c = contatos.get(id); if (!c) return;
+    atual = c; naoLidas.delete(id);
+    const st = ST[c.status] || ['● Disponível', 'disponivel'];
+    $('perfilAvatar').firstChild.nodeValue = ini(c.nome);
+    $('perfilNome').textContent = c.nome;
+    $('perfilStatus').textContent = st[0]; $('perfilStatus').className = 'perfil-status ' + st[1];
+    $('statusDot').className = 'dot ' + st[1];
+    area.querySelectorAll('.mensagem').forEach((m) => m.remove()); vistas.clear();
+    $('semMsgs').hidden = false; $('semMsgs').firstElementChild.textContent = '💬 Conversa com ' + c.nome;
+    $('buscaInput').value = ''; desenharLista();
+    const { data, error } = await sb.from('chat_messages').select('*')
+        .or(`and(sender_id.eq.${me.id},recipient_id.eq.${id}),and(sender_id.eq.${id},recipient_id.eq.${me.id})`)
+        .order('created_at', { ascending: true }).limit(200);
+    if (error) return toast('Erro ao carregar mensagens: ' + error.message);
+    if (atual && atual.id === id) data.forEach(bolha);
+}
+
+async function enviar() {
+    const t = $('mensagemInput').value.trim();
+    if (!atual) return toast('👥 Escolha um contato em ☰ → Conversas');
+    if (!t) return;
+    const linha = { sender_id: me.id, recipient_id: atual.id, text: t };
+    if (citando) linha.reply_text = citando;
+    $('mensagemInput').value = '';
+    const { data, error } = await sb.from('chat_messages').insert(linha).select().single();
+    if (error) { $('mensagemInput').value = t; return toast('Não enviou: ' + error.message); }
+    bolha(data);
+    citando = null; $('respostaCitada').hidden = true;
+}
+$('btnEnviar').addEventListener('click', enviar);
+$('mensagemInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviar(); } });
+
+function iniciarRealtime() {
+    sb.channel('chat-' + me.id)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: 'recipient_id=eq.' + me.id }, (p) => {
+            const m = p.new;
+            if (atual && atual.id === m.sender_id) { bolha(m); return; }
+            naoLidas.set(m.sender_id, (naoLidas.get(m.sender_id) || 0) + 1);
+            desenharLista();
+            const c = contatos.get(m.sender_id);
+            toast('💬 ' + (c ? c.nome : 'Nova mensagem') + ': ' + m.text.slice(0, 40));
+        })
+        .subscribe((st) => { if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') toast('Tempo real indisponível. Ative o Realtime da tabela chat_messages.'); });
+}
+
+/* ---------- Chamadas (áudio, vídeo, tela) via PeerJS ---------- */
+const ROTULO = { audio: 'chamada de áudio', video: 'chamada de vídeo', tela: 'compartilhando a tela' };
+
+function iniciarPeer() {
+    peer = new Peer('gs-' + me.id);
+    peer.on('call', recebida);
+    peer.on('error', (e) => {
+        if (e.type === 'unavailable-id') toast('Chamadas desativadas: sua conta já está aberta em outra aba.');
+        else if (e.type === 'peer-unavailable') { encerrar(); toast('Contato offline ou sem o app aberto.'); }
+        else console.error('PeerJS:', e);
+    });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+}
+
+async function ligar(tipo) {
+    $('menuAcoes').classList.remove('ativo');
+    if (!atual) return toast('👥 Escolha um contato em ☰ → Conversas');
+    if (chamada || pendente) return toast('Você já está em uma chamada.');
+    if (!peer || !peer.id) return toast('Chamadas ainda iniciando. Tente de novo.');
+    try {
+        streamLocal = tipo === 'tela'
+            ? await navigator.mediaDevices.getDisplayMedia({ video: true })
+            : await navigator.mediaDevices.getUserMedia({ audio: true, video: tipo === 'video' });
+    } catch (e) { return toast('Sem permissão de câmera, microfone ou tela.'); }
+    const c = peer.call('gs-' + atual.id, streamLocal, { metadata: { tipo, de: meuNome } });
+    if (!c) { liberarMidia(); return toast('Não foi possível ligar.'); }
+    usarChamada(c, tipo);
+    toast('Chamando ' + atual.nome + '…');
+}
+
+function usarChamada(c, tipo) {
+    chamada = c;
+    $('painelChamada').hidden = false;
+    const mostraLocal = !!(streamLocal && tipo !== 'audio');
+    $('videoLocal').hidden = !mostraLocal;
+    if (mostraLocal) $('videoLocal').srcObject = streamLocal;
+    $('btnMudo').textContent = '🎤 Mudo';
+    clearTimeout(timerChamada);
+    timerChamada = setTimeout(() => { if (chamada === c && !c.open) { encerrar(); toast('Sem resposta.'); } }, 30000);
+    c.on('stream', (s) => { clearTimeout(timerChamada); $('videoRemoto').srcObject = s; $('videoRemoto').play().catch(() => {}); });
+    c.on('close', () => { if (chamada === c) encerrar(); });
+    c.on('error', () => { if (chamada === c) encerrar(); });
+    if (tipo === 'tela' && streamLocal) streamLocal.getVideoTracks()[0].onended = () => encerrar();
+}
+
+function liberarMidia() {
+    if (streamLocal) streamLocal.getTracks().forEach((t) => t.stop());
+    streamLocal = null;
+}
+
+function encerrar() {
+    clearTimeout(timerChamada);
+    const c = chamada; chamada = null;
+    if (c) { try { c.close(); } catch (e) {} }
+    liberarMidia();
+    $('videoRemoto').srcObject = null; $('videoLocal').srcObject = null;
+    $('painelChamada').hidden = true;
+}
+
+function recebida(c) {
+    if (chamada || pendente) { c.close(); return; }
+    const m = c.metadata || {};
+    pendente = c;
+    $('quem').textContent = (m.de || 'Alguém') + ' — ' + (ROTULO[m.tipo] || 'chamada');
+    $('modalChamada').hidden = false;
+    c.on('close', () => { if (pendente === c) { pendente = null; $('modalChamada').hidden = true; } });
+}
+
+$('aceitar').addEventListener('click', async () => {
+    const c = pendente; pendente = null; $('modalChamada').hidden = true;
+    if (!c) return;
+    const tipo = (c.metadata || {}).tipo;
+    const origem = [...contatos.values()].find((x) => 'gs-' + x.id === c.peer);
+    if (origem && (!atual || atual.id !== origem.id)) await abrir(origem.id);
+    let s = null;
+    if (tipo !== 'tela') {
+        try { s = await navigator.mediaDevices.getUserMedia({ audio: true, video: tipo === 'video' }); }
+        catch (e) {
+            try { s = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+            catch (e2) { toast('Sem microfone: você só vai ouvir.'); }
         }
-
-        canalFlutuante.onmessage = (evento) => {
-            if (!evento.data || evento.data.origem === 'flutuante') return;
-            const { tipo, dados } = evento.data;
-            if (tipo === 'nova_mensagem') {
-                adicionarMensagemRecebida(dados.texto, dados.hora, dados.remetente);
-            }
-        };
-
-        window.addEventListener('beforeunload', () => {
-            if (janelaFlutuanteAberta && !janelaFlutuanteAberta.closed) {
-                janelaFlutuanteAberta.close();
-            }
-        });
-
-        // === DADOS DOS CONTATOS ===
-        const dadosContatos = {
-            'João': { avatar: '👨', status: 'online', textoStatus: '● Disponível' },
-            'Maria': { avatar: '👩', status: 'ocupado', textoStatus: '● Ocupada' },
-            'Equipe': { avatar: '👥', status: 'online', textoStatus: '● Ativa' }
-        };
-
-        // === ARMAZENAR MENSAGENS ===
-        const historicoMensagens = {};
-        let contatoAtual = null;
-        let contatoAtualId = null;
-        let mensagemParaCitar = null;
-
-        // === MENU LATERAL ===
-        const menuToggleBtn = document.getElementById('menuToggleBtn');
-        const sidebar = document.getElementById('sidebar');
-        const sidebarOverlay = document.getElementById('sidebarOverlay');
-        const sidebarClose = document.getElementById('sidebarClose');
-        const menuInicio = document.getElementById('menuInicio');
-        const menuTelaFlutuante = document.getElementById('menuTelaFlutuante');
-        const perfilNome = document.getElementById('perfilNome');
-        const perfilAvatar = document.getElementById('perfilAvatar');
-        const perfilStatus = document.getElementById('perfilStatus');
-        const chatArea = document.getElementById('chatArea');
-        const buscaInput = document.getElementById('buscaInput');
-        const respostaCitada = document.getElementById('respostaCitada');
-        const textoCitado = document.getElementById('textoCitado');
-        const fecharCitacao = document.getElementById('fecharCitacao');
-        const mensagemInput = document.getElementById('mensagemInput');
-        const btnEnviar = document.getElementById('btnEnviar');
-        const btnMais = document.getElementById('btnMais');
-        const menuAcoes = document.getElementById('menuAcoes');
-
-        function abrirMenu() {
-            sidebar.classList.add('ativo');
-            sidebarOverlay.classList.add('ativo');
-        }
-
-        function fecharMenu() {
-            sidebar.classList.remove('ativo');
-            sidebarOverlay.classList.remove('ativo');
-        }
-
-        menuToggleBtn.addEventListener('click', abrirMenu);
-        sidebarClose.addEventListener('click', fecharMenu);
-        sidebarOverlay.addEventListener('click', fecharMenu);
-        menuInicio.addEventListener('click', fecharMenu);
-
-        // === BOLINHA E PAINEL FLUTUANTE + JANELA SEPARADA ===
-        const botaoFlutuante = document.getElementById('botaoFlutuante');
-        const painelFlutuante = document.getElementById('painelFlutuante');
-        const fecharPainel = document.getElementById('fecharPainel');
-        let painelAberto = false;
-
-        function alternarPainel() {
-            painelAberto = !painelAberto;
-            painelFlutuante.style.display = painelAberto ? 'flex' : 'none';
-        }
-
-        botaoFlutuante.addEventListener('click', alternarPainel);
-        fecharPainel.addEventListener('click', alternarPainel);
-
-        document.getElementById('painelBtnContatos').addEventListener('click', () => {
-            window.location.href = 'contato.html';
-        });
-
-        document.getElementById('painelBtnChat').addEventListener('click', () => {
-            alternarPainel();
-            mensagemInput.focus();
-        });
-
-        document.getElementById('painelBtnSair').addEventListener('click', () => {
-            window.location.href = 'index.html';
-        });
-
-        menuTelaFlutuante.addEventListener('click', () => {
-            fecharMenu();
-            janelaFlutuanteAberta = window.open('tela-flutuante.html', '_blank', 'width=420,height=650,top=100,left=100');
-        });
-
-        // === AJUDA ===
-        document.getElementById('menuAjuda').addEventListener('click', () => {
-            fecharMenu();
-            alert('❌ Ajuda:\n\n• ☰ → Contatos para escolher com quem falar\n• ⋯ em mensagens → Copiar ou Responder\n• Use a busca abaixo do ☰ para encontrar mensagens\n• Botão + ao lado da digitação → Chamada, Webcam, Arquivo');
-        });
-
-        // === MENU DE AÇÕES ===
-        btnMais.addEventListener('click', (e) => {
-            e.stopPropagation();
-            menuAcoes.classList.toggle('ativo');
-        });
-
-        document.addEventListener('click', () => {
-            menuAcoes.classList.remove('ativo');
-            document.querySelectorAll('.menu-mensagem-acoes').forEach((m) => m.classList.remove('ativo'));
-        });
-
-        menuAcoes.addEventListener('click', (e) => e.stopPropagation());
-
-        document.getElementById('acaoLigar').addEventListener('click', () => {
-            menuAcoes.classList.remove('ativo');
-            mostrarChamadaEntrante(contatoAtual || 'Amigo');
-        });
-        document.getElementById('acaoWebcam').addEventListener('click', () => {
-            menuAcoes.classList.remove('ativo');
-            alert('📷 Abrindo webcam...');
-        });
-        document.getElementById('acaoTela').addEventListener('click', () => {
-            menuAcoes.classList.remove('ativo');
-            alert('🖥️ Compartilhando tela...');
-        });
-        document.getElementById('acaoAudio').addEventListener('click', () => {
-            menuAcoes.classList.remove('ativo');
-            alert('🎙️ Iniciando chamada de áudio...');
-        });
-        document.getElementById('acaoArquivo').addEventListener('click', () => {
-            menuAcoes.classList.remove('ativo');
-            alert('📤 Selecionando arquivo...');
-        });
-
-        // === 📞 NOTIFICAÇÃO DE CHAMADA ENTRANTE ===
-        const notificacaoChamada = document.getElementById('notificacaoChamada');
-        const btnAceitarChamada = document.getElementById('btnAceitarChamada');
-        const btnRecusarChamada = document.getElementById('btnRecusarChamada');
-
-        function mostrarChamadaEntrante(nomeQuemChama) {
-            document.querySelector('.notificacao-chamada .quem-chama').textContent = nomeQuemChama;
-            notificacaoChamada.classList.add('ativo');
-        }
-
-        btnAceitarChamada.addEventListener('click', () => {
-            notificacaoChamada.classList.remove('ativo');
-            alert('✅ Chamada aceita! Conectando...');
-        });
-
-        btnRecusarChamada.addEventListener('click', () => {
-            notificacaoChamada.classList.remove('ativo');
-            alert('❌ Chamada recusada');
-        });
-
-        function gerarIniciais(nome) {
-            if (!nome) return '👤';
-            const partes = nome.trim().split(/\s+/);
-            if (partes.length === 1) return partes[0].charAt(0).toUpperCase();
-            return (partes[0].charAt(0) + partes[partes.length - 1].charAt(0)).toUpperCase();
-        }
-
-        // === FUNÇÃO PARA ABRIR CONVERSA DE UM CONTATO ===
-        window.abrirConversa = function(nome, outroId = null) {
-            if (!nome) return;
-
-            const dados = dadosContatos[nome] || {
-                avatar: gerarIniciais(nome),
-                status: 'online',
-                textoStatus: '● Disponível'
-            };
-
-            fecharMenu();
-            contatoAtual = nome;
-            contatoAtualId = outroId;
-
-            perfilAvatar.innerHTML = `${dados.avatar}<div class="status-indicador ${dados.status}" id="statusIndicador"></div>`;
-            perfilNome.textContent = nome;
-            perfilStatus.textContent = dados.textoStatus;
-            perfilStatus.className = `perfil-status ${dados.status === 'online' ? 'disponivel' : dados.status === 'ocupado' ? 'ocupado' : 'ausente'}`;
-
-            buscaInput.value = '';
-            carregarMensagens();
-        };
-
-        // === ABRIR CONTATO VINDO DE contato.html ===
-        window.addEventListener('load', () => {
-            const parametros = new URLSearchParams(window.location.search);
-            const nomeParam = parametros.get('conversa') || parametros.get('contato');
-            const nomeStorage = localStorage.getItem('conversaContatoNome');
-            const idStorage = localStorage.getItem('conversaContatoId');
-
-            const nomeContato = nomeParam || nomeStorage;
-            if (nomeContato) {
-                window.abrirConversa(nomeContato, idStorage || null);
-                localStorage.removeItem('conversaContatoNome');
-                localStorage.removeItem('conversaContatoId');
-            }
-        });
-
-        // === BUSCAR MENSAGENS ===
-        buscaInput.addEventListener('input', () => {
-            const termo = buscaInput.value.toLowerCase().trim();
-            const semResultadosEl = document.getElementById('semResultados');
-            const mensagens = document.querySelectorAll('.mensagem');
-
-            if (!termo) {
-                mensagens.forEach((m) => (m.style.display = 'block'));
-                if (semResultadosEl) semResultadosEl.style.display = 'none';
-                return;
-            }
-
-            let encontradas = 0;
-            mensagens.forEach((msg) => {
-                const textoEl = msg.querySelector('.texto-mensagem');
-                if (!textoEl) return;
-                const texto = textoEl.textContent.toLowerCase();
-                if (texto.includes(termo)) {
-                    msg.style.display = 'block';
-                    encontradas++;
-                } else {
-                    msg.style.display = 'none';
-                }
-            });
-
-            if (semResultadosEl) {
-                semResultadosEl.style.display = encontradas === 0 ? 'block' : 'none';
-            }
-        });
-
-        // === CITAR MENSAGEM AO RESPONDER ===
-        fecharCitacao.addEventListener('click', () => {
-            respostaCitada.classList.remove('ativo');
-            mensagemParaCitar = null;
-            textoCitado.textContent = '';
-        });
-
-        function citarMensagem(texto) {
-            mensagemParaCitar = texto;
-            textoCitado.textContent = texto.length > 40 ? texto.substring(0, 40) + '...' : texto;
-            respostaCitada.classList.add('ativo');
-            mensagemInput.focus();
-        }
-
-        // === ADICIONAR MENSAGEM RECEBIDA (TELA FLUTUANTE / P2P / SUPABASE) ===
-        function adicionarMensagemRecebida(texto, hora, remetente) {
-            const alvoConversa = contatoAtual || remetente || 'Amigo';
-            const horaFormatada = hora || new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
-            salvarMensagem(alvoConversa, {
-                tipo: 'recebida',
-                texto: texto,
-                hora: horaFormatada
-            });
-
-            if (contatoAtual && remetente && contatoAtual !== remetente) {
-                return;
-            }
-
-            const semMensagensEl = document.getElementById('semMensagens');
-            if (semMensagensEl) semMensagensEl.style.display = 'none';
-
-            const msgWrapper = document.createElement('div');
-            msgWrapper.className = 'mensagem recebida';
-            msgWrapper.innerHTML = `
-                <div class="texto-mensagem">${texto}</div>
-                <div class="hora">${horaFormatada}</div>
-                <span class="mensagem-mais">⋯</span>
-                <div class="menu-mensagem-acoes">
-                    <div class="menu-mensagem-item" data-acao="copiar">📋 Copiar</div>
-                    <div class="menu-mensagem-item" data-acao="responder">↩️ Responder</div>
-                </div>
-            `;
-            chatArea.appendChild(msgWrapper);
-            chatArea.scrollTop = chatArea.scrollHeight;
-            vincularMenuMensagem(msgWrapper);
-        }
-
-        // ==========================================
-        // 📤 ENVIAR MENSAGEM — P2P + SUPABASE JUNTOS
-        // ==========================================
-        async function enviarMensagemHibrida(texto, de, para) {
-            const textoLimpo = (texto || '').trim();
-            if (!textoLimpo && !mensagemParaCitar) return;
-            if (!para) {
-                alert('👥 Primeiro escolha um contato no menu ☰ → Contatos!');
-                return;
-            }
-
-            const semMensagensEl = document.getElementById('semMensagens');
-            const semResultadosEl = document.getElementById('semResultados');
-            if (semMensagensEl) semMensagensEl.style.display = 'none';
-            if (semResultadosEl) semResultadosEl.style.display = 'none';
-            buscaInput.value = '';
-
-            const agora = new Date();
-            const hora = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-            const remetente = de || localStorage.getItem('guardian_shield_nome') || 'Eu';
-            const textoFinal = textoLimpo || '(mensagem vazia)';
-            const citacaoAtual = mensagemParaCitar;
-
-            // 1️⃣ Envia pela conexão P2P — chega NA HORA ⚡
-            if (typeof peerConnection !== 'undefined' && peerConnection && peerConnection.open) {
-                peerConnection.send({
-                    tipo: 'mensagem',
-                    texto: textoFinal,
-                    citou: citacaoAtual,
-                    de: remetente,
-                    para: para,
-                    hora: hora
-                });
-            }
-
-            // 2️⃣ Salva no Supabase — fica guardado 💾
-            if (typeof supabase !== 'undefined' && supabase && typeof supabase.from === 'function') {
-                await supabase.from('mensagens').insert({
-                    de: remetente,
-                    para: para,
-                    texto: textoFinal,
-                    hora: agora.toISOString()
-                });
-            }
-
-            salvarMensagem(para, {
-                tipo: 'enviada',
-                texto: textoFinal,
-                citou: citacaoAtual,
-                hora: hora
-            });
-
-            if (contatoAtual === para) {
-                const conteudoCitado = citacaoAtual
-                    ? `<div class="mensagem-citada">${citacaoAtual}</div>`
-                    : '';
-
-                const msgWrapper = document.createElement('div');
-                msgWrapper.className = 'mensagem enviada';
-                msgWrapper.innerHTML = `
-                    ${conteudoCitado}
-                    <div class="texto-mensagem">${textoFinal}</div>
-                    <div class="hora">${hora} ✓✓</div>
-                    <span class="mensagem-mais">⋯</span>
-                    <div class="menu-mensagem-acoes">
-                        <div class="menu-mensagem-item" data-acao="copiar">📋 Copiar</div>
-                        <div class="menu-mensagem-item" data-acao="responder">↩️ Responder</div>
-                    </div>
-                `;
-                chatArea.appendChild(msgWrapper);
-                chatArea.scrollTop = chatArea.scrollHeight;
-                vincularMenuMensagem(msgWrapper);
-            }
-
-            avisarFlutuante('nova_mensagem', {
-                texto: textoFinal,
-                hora: hora,
-                remetente: remetente
-            });
-
-            respostaCitada.classList.remove('ativo');
-            mensagemParaCitar = null;
-            textoCitado.textContent = '';
-        }
-
-        function dispararEnvioHibrido() {
-            const texto = mensagemInput.value;
-            const remetente = localStorage.getItem('guardian_shield_nome') || 'Eu';
-            enviarMensagemHibrida(texto, remetente, contatoAtual);
-            mensagemInput.value = '';
-        }
-
-        btnEnviar.addEventListener('click', dispararEnvioHibrido);
-        mensagemInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                dispararEnvioHibrido();
-            }
-        });
-
-        // ==========================================
-        // 📥 RECEBER — P2P (chega rápido)
-        // ==========================================
-        if (typeof peerConnection !== 'undefined' && peerConnection) {
-            peerConnection.on('data', (dados) => {
-                if (dados && dados.tipo === 'mensagem') {
-                    adicionarMensagemRecebida(dados.texto, dados.hora, dados.de);
-
-                    if (janelaFlutuanteAberta && !janelaFlutuanteAberta.closed) {
-                        janelaFlutuanteAberta.postMessage({
-                            tipo: 'mensagem-nova',
-                            dados: { texto: dados.texto, de: dados.de, hora: dados.hora }
-                        }, window.location.origin);
-                    }
-                }
-            });
-        }
-
-        // ==========================================
-        // 📥 RECEBER — SUPABASE (garante histórico)
-        // ==========================================
-        const seuNomeUsuario = localStorage.getItem('guardian_shield_nome') || 'Eu';
-
-        if (typeof supabase !== 'undefined' && supabase && typeof supabase.channel === 'function') {
-            supabase.channel('novas_mensagens')
-                .on('INSERT', { table: 'mensagens' }, (payload) => {
-                    const horaFormatada = new Date(payload.new.hora)
-                        .toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
-                    if (payload.new.de !== seuNomeUsuario) {
-                        adicionarMensagemRecebida(payload.new.texto, horaFormatada, payload.new.de);
-
-                        if (janelaFlutuanteAberta && !janelaFlutuanteAberta.closed) {
-                            janelaFlutuanteAberta.postMessage({
-                                tipo: 'mensagem-nova',
-                                dados: { texto: payload.new.texto, de: payload.new.de, hora: horaFormatada }
-                            }, window.location.origin);
-                        }
-                    }
-                })
-                .subscribe();
-        }
-
-        // === SALVAR E CARREGAR MENSAGENS ===
-        function salvarMensagem(contato, dados) {
-            if (!historicoMensagens[contato]) historicoMensagens[contato] = [];
-            historicoMensagens[contato].push(dados);
-        }
-
-        function carregarMensagens() {
-            chatArea.innerHTML = '';
-            if (!historicoMensagens[contatoAtual] || historicoMensagens[contatoAtual].length === 0) {
-                chatArea.innerHTML = `
-                    <div class="sem-mensagens" id="semMensagens">
-                        <p>💬 Conversa com ${contatoAtual}</p>
-                        <p class="dica-chat">Digite sua mensagem abaixo para começar</p>
-                    </div>
-                    <div class="sem-resultados" id="semResultados">
-                        <p>Nenhuma mensagem encontrada</p>
-                    </div>
-                `;
-                return;
-            }
-
-            chatArea.innerHTML = `<div class="sem-resultados" id="semResultados"><p>Nenhuma mensagem encontrada</p></div>`;
-
-            historicoMensagens[contatoAtual].forEach((dados) => {
-                const msgWrapper = document.createElement('div');
-                msgWrapper.className = `mensagem ${dados.tipo === 'enviada' ? 'enviada' : 'recebida'}`;
-
-                const citadoHTML = dados.citou
-                    ? `<div class="mensagem-citada">${dados.citou}</div>`
-                    : '';
-
-                msgWrapper.innerHTML = `
-                    ${citadoHTML}
-                    <div class="texto-mensagem">${dados.texto}</div>
-                    <div class="hora">${dados.hora} ${dados.tipo === 'enviada' ? '✓✓' : ''}</div>
-                    <span class="mensagem-mais">⋯</span>
-                    <div class="menu-mensagem-acoes">
-                        <div class="menu-mensagem-item" data-acao="copiar">📋 Copiar</div>
-                        <div class="menu-mensagem-item" data-acao="responder">↩️ Responder</div>
-                    </div>
-                `;
-                chatArea.appendChild(msgWrapper);
-                vincularMenuMensagem(msgWrapper);
-            });
-
-            chatArea.scrollTop = chatArea.scrollHeight;
-        }
-
-        // === OPÇÕES DE CADA MENSAGEM: COPIAR E RESPONDER ===
-        function vincularMenuMensagem(elemento) {
-            const mais = elemento.querySelector('.mensagem-mais');
-            const menu = elemento.querySelector('.menu-mensagem-acoes');
-            const textoEl = elemento.querySelector('.texto-mensagem');
-            const texto = textoEl.textContent;
-
-            mais.addEventListener('click', (e) => {
-                e.stopPropagation();
-                document.querySelectorAll('.menu-mensagem-acoes').forEach((m) => {
-                    if (m !== menu) m.classList.remove('ativo');
-                });
-                menu.classList.toggle('ativo');
-            });
-
-            menu.addEventListener('click', (e) => e.stopPropagation());
-
-            menu.querySelector('[data-acao="copiar"]').addEventListener('click', () => {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(texto).then(() => {
-                        alert('✅ Mensagem copiada!');
-                    }).catch(() => {
-                        copiarFallback(texto);
-                    });
-                } else {
-                    copiarFallback(texto);
-                }
-                menu.classList.remove('ativo');
-            });
-
-            menu.querySelector('[data-acao="responder"]').addEventListener('click', () => {
-                menu.classList.remove('ativo');
-                citarMensagem(texto);
-            });
-        }
-
-        function copiarFallback(texto) {
-            const textArea = document.createElement('textarea');
-            textArea.value = texto;
-            document.body.appendChild(textArea);
-            textArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textArea);
-            alert('✅ Mensagem copiada!');
-        }
-    </script>
+    }
+    streamLocal = s;
+    c.answer(s || undefined);
+    usarChamada(c, tipo);
+});
+$('recusar').addEventListener('click', () => {
+    const c = pendente; pendente = null; $('modalChamada').hidden = true;
+    if (c) c.close();
+});
+$('acaoAudio').addEventListener('click', () => ligar('audio'));
+$('acaoVideo').addEventListener('click', () => ligar('video'));
+$('acaoTela').addEventListener('click', () => ligar('tela'));
+$('desligar').addEventListener('click', encerrar);
+$('btnMudo').addEventListener('click', () => {
+    if (!streamLocal) return;
+    const tracks = streamLocal.getAudioTracks();
+    if (!tracks.length) return;
+    const mudo = tracks[0].enabled;
+    tracks.forEach((t) => { t.enabled = !mudo; });
+    $('btnMudo').textContent = mudo ? '🔇 Ativar mic' : '🎤 Mudo';
+});
+
+/* ---------- Sair ---------- */
+$('btnSair').addEventListener('click', async () => {
+    try { await sb.auth.signOut(); } catch (e) {}
+    ['usuarioNome', 'usuarioEmail', 'usuarioCodigo'].forEach((k) => localStorage.removeItem(k));
+    location.replace('index.html');
+});
+
+/* ---------- Início ---------- */
+(async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { location.replace('index.html'); return; }
+    me = session.user;
+
+    const { data: p } = await sb.from('profiles').select('name').eq('id', me.id).maybeSingle();
+    if (p && p.name) meuNome = p.name;
+    else {
+        meuNome = localStorage.getItem('usuarioNome') || (me.email || 'Eu').split('@')[0];
+        await sb.from('profiles').upsert({ id: me.id, name: meuNome, status: 'online' });
+    }
+
+    await carregarContatos();
+    iniciarPeer();
+    iniciarRealtime();
+
+    const alvo = localStorage.getItem('conversaContatoId');
+    localStorage.removeItem('conversaContatoId'); localStorage.removeItem('conversaContatoNome');
+    if (alvo && contatos.has(alvo)) abrir(alvo);
+})();
+
+window.addEventListener('beforeunload', () => { if (peer) peer.destroy(); });
+</script>
 </body>
 </html>
