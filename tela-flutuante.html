@@ -4,6 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Guardian Shield — Centro de Controle P2P</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script>
+        const SUPABASE_URL = 'https://anvdihxzwvbpomejydid.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_3OliyDBDFdpD_skoxIx-EQ_2eRE1tme';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Nome da tabela no Supabase (altere aqui caso seja 'messages' ou outra)
+        const TABELA_MENSAGENS = 'chat_messages';
+
+        // Canal para sincronizar com a janela principal
+        const canalSincronia = new BroadcastChannel('gs_sincronizacao');
+    </script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
         body { background: #0f172a; min-height: 100vh; overflow: hidden; color: white; height: 100vh; display: flex; flex-direction: column; }
@@ -247,13 +259,6 @@
 
         .caixa-busca-input:focus {
             border-color: rgba(59, 130, 246, 0.4);
-        }
-
-        .container-busca {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            width: 100%;
         }
 
         .btn-fechar-busca {
@@ -549,7 +554,6 @@
         .icone { font-size: 18px; }
         .rotulo { font-size: 0.6rem; color: #7888a0; }
 
-        /* Estados de botão ativo/inativo */
         .botao-ativo {
             background: rgba(37, 99, 235, 0.35) !important;
             border: 1px solid rgba(96, 165, 250, 0.4) !important;
@@ -559,7 +563,6 @@
             border: 1px solid transparent !important;
         }
 
-        /* Barra de volume — ícone fixo à esquerda */
         .bloco-volume {
             display: flex;
             align-items: center;
@@ -602,7 +605,6 @@
             flex-direction: column;
         }
 
-        /* Só a lista de mensagens rola. Arquivo | caixa | enviar ficam sempre no lugar */
         #listaMensagens {
             max-height: 150px;
             overflow-y: auto;
@@ -678,7 +680,6 @@
             color: #fca5a5;
         }
 
-        /* Busca aberta: lupa some, caixinha e ✕ aparecem com animação */
         .busca-chat.aberta .btn-lupa-chat { width: 0; opacity: 0; pointer-events: none; }
         .busca-chat.aberta .input-busca {
             flex: 1 1 0%;
@@ -709,12 +710,10 @@
             transition: background 0.3s ease;
         }
 
-        /* Mensagem que acabou de chegar: caixa cinza fica verde e volta ao normal */
         .mensagem-item.nova-recebida {
             background: rgba(34, 197, 94, 0.15);
         }
 
-        /* Botão copiar dentro de cada caixinha de texto */
         .btn-copiar {
             position: absolute;
             top: 4px;
@@ -732,7 +731,6 @@
 
         .btn-copiar:hover { opacity: 1; background: rgba(255,255,255,0.08); }
 
-        /* Confirmação: ✓ enviada | ✓✓ entregue | ✓✓ azul lida */
         .confirma {
             font-size: 10px;
             opacity: 0.5;
@@ -742,7 +740,6 @@
 
         .confirma.lida { color: #60a5fa; opacity: 1; }
 
-        /* Espaço reservado para "digitando..." (não empurra o layout) */
         .status-digitando {
             height: 14px;
             margin-top: 4px;
@@ -754,7 +751,6 @@
 
         .status-digitando.visivel { opacity: 1; }
 
-        /* Favoritos na lista de contatos */
         .btn-favorito {
             border: none;
             background: none;
@@ -870,7 +866,6 @@
         #listaMensagens::-webkit-scrollbar-thumb,
         .lista-contatos::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
 
-        /* Lista de contatos com barra de rolagem */
         .lista-contatos {
             max-height: 220px;
             overflow-y: auto;
@@ -902,7 +897,7 @@
         .aba:hover { background: rgba(255,255,255,0.08); }
         .aba.ativa { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
 
-        /* 🖱️ Janelinha de opções do contato (centro da tela) */
+        /* 🖱️ Janelinha de opções do contato */
         .overlay-contato {
             position: fixed;
             inset: 0;
@@ -956,7 +951,6 @@
         .menu-btn.ativo:hover { background: rgba(59, 130, 246, 0.2); }
         #pag-perfil select option { background: #0f172a; color: white; }
 
-        /* 📋 Estilos para Status Suspenso e Contatos */
         .opcao-status:hover {
             background: rgba(255,255,255,0.05);
         }
@@ -986,11 +980,6 @@
         }
         .bolinha-online {
             background: #22c55e;
-        }
-        .estrela-favorito {
-            color: #eab308;
-            font-size: 10px;
-            margin-left: 4px;
         }
 
         /* === MENSAGENS NO CHAT DA FLUTUANTE === */
@@ -1057,14 +1046,13 @@
         </div>
     </div>
 
-    <!-- 📱 MENU DESLIZANTE DURANTE LIVE COM BOTÃO DE BUSCA ATUALIZADO -->
+    <!-- 📱 MENU DESLIZANTE DURANTE LIVE -->
     <div class="menu-live-deslizante" id="menuLive">
         <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <span style="color: #94a3b8; font-size: 0.8rem;">Menu Rápido</span>
             <button style="background:none; border:none; color:#64748b; cursor:pointer; font-size:14px;" id="btnFecharMenuLive">✕</button>
         </div>
 
-        <!-- 🔍 Busca — Lupa + Caixinha + X -->
         <div style="padding: 0 0 10px 0;">
             <div id="areaBuscaSimples" style="display: flex; align-items: center; gap: 8px; width: 100%;">
                 <button id="btnAbrirBusca" class="btn-abrir-busca">🔍</button>
@@ -1085,281 +1073,280 @@
 
     <!-- 📄 ÁREA DAS PÁGINAS -->
     <main id="paginas">
-    <!-- 💬 PÁGINA CONVERSA (a telinha flutuante fica aqui dentro) -->
-    <section id="pag-conversa" style="display:flex; flex-direction:column; height:100%; padding:15px;">
+        <!-- 💬 PÁGINA CONVERSA -->
+        <section id="pag-conversa" style="display:flex; flex-direction:column; height:100%; padding:15px;">
 
-        <!-- ÁREA DE MENSAGENS DA FLUTUANTE -->
-        <div class="chat-flutuante" id="chatFlutuante"></div>
+            <!-- ÁREA DE MENSAGENS DA FLUTUANTE -->
+            <div class="chat-flutuante" id="chatFlutuante"></div>
 
-        <!-- ÁREA DE ENTRADA -->
-        <div style="padding: 10px 14px; border-top: 1px solid rgba(255,255,255,.06); display: flex; gap: 8px;">
-            <input type="text" id="inputFlutuante" placeholder="Digite sua mensagem..."
-                style="flex:1; padding: 8px 12px; background: rgba(30,41,59,.5); border: 1px solid rgba(255,255,255,.08); border-radius: 8px; color: white; outline:none;">
-            <button id="btnEnviarFlutuante"
-                style="padding: 8px 16px; background: #3B82F6; color: white; border: none; border-radius: 8px; cursor: pointer;">➤</button>
-        </div>
-
-        <!-- 🟢 JANELA FLUTUANTE ARRASTÁVEL PRINCIPAL -->
-        <div class="janela-flutuante" id="containerPrincipal">
-            <div class="cabecalho-arrastavel">
-                <div class="titulo-app">Guardian Shield</div>
-                <div class="botao-perfil online" id="botaoPerfil">
-                    <span>👤</span>
-                    <div class="anel-notificacao" id="anelNotif"></div>
-                </div>
+            <!-- ÁREA DE ENTRADA -->
+            <div style="padding: 10px 14px; border-top: 1px solid rgba(255,255,255,.06); display: flex; gap: 8px;">
+                <input type="text" id="inputFlutuante" placeholder="Digite sua mensagem..."
+                    style="flex:1; padding: 8px 12px; background: rgba(30,41,59,.5); border: 1px solid rgba(255,255,255,.08); border-radius: 8px; color: white; outline:none;">
+                <button id="btnEnviarFlutuante"
+                    style="padding: 8px 16px; background: #3B82F6; color: white; border: none; border-radius: 8px; cursor: pointer;">➤</button>
             </div>
 
-            <div class="menu-controles" id="menuControles">
-                <button class="botao-fechar" id="botaoFechar">✕</button>
-
-                <!-- 📞 FOTOS NA CHAMADA VOIP -->
-                <div class="area-chamada-fotos" id="areaFotosChamada" style="display: none;">
-                    <div class="foto-chamada" id="fotoVoce">
-                        <div class="foto-chamada-img">V</div>
-                        <div class="foto-chamada-nome">Você</div>
-                    </div>
-                    <div class="foto-chamada" id="fotoEle">
-                        <div class="foto-chamada-img" id="fotoEleInicial">A</div>
-                        <div class="foto-chamada-nome" id="fotoEleNome">Amigo</div>
+            <!-- 🟢 JANELA FLUTUANTE ARRASTÁVEL PRINCIPAL -->
+            <div class="janela-flutuante" id="containerPrincipal">
+                <div class="cabecalho-arrastavel">
+                    <div class="titulo-app">Guardian Shield</div>
+                    <div class="botao-perfil online" id="botaoPerfil">
+                        <span>👤</span>
+                        <div class="anel-notificacao" id="anelNotif"></div>
                     </div>
                 </div>
 
-                <!-- Status de conexão -->
-                <div class="status-linha">
-                    <span style="display:flex; align-items:center; gap:6px;">
-                        <button id="btnPerfilInfo" title="Meu perfil" style="background:none; border:none; cursor:pointer; font-size:14px; padding:0;">👤</button>
-                        <span id="nomePar">Você ↔ Amigo</span>
-                    </span>
-                    <span class="status-conectado"><span class="status-luz"></span> Conectado</span>
-                </div>
+                <div class="menu-controles" id="menuControles">
+                    <button class="botao-fechar" id="botaoFechar">✕</button>
 
-                <!-- ⬇️ MENU DE STATUS SUSPENSO -->
-                <div class="status-linha" style="cursor: pointer;" id="btnAbrirStatus">
-                    <span>Seu status</span>
-                    <span id="textoStatus" style="display: flex; align-items: center; gap: 6px;">
-                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e;"></span>
-                        Disponível
-                    </span>
-                </div>
-
-                <!-- 📋 MENU SUSPENSO DE STATUS -->
-                <div id="menuStatus" style="
-                    position: absolute;
-                    top: 145px;
-                    right: 16px;
-                    background: rgba(15, 23, 42, 0.95);
-                    backdrop-filter: blur(12px);
-                    border: 1px solid rgba(255,255,255,0.08);
-                    border-radius: 10px;
-                    padding: 8px 0;
-                    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-                    z-index: 100;
-                    display: none;
-                    min-width: 160px;
-                ">
-                    <div class="opcao-status" data-status="disponivel" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
-                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e;"></span>
-                        Disponível
+                    <!-- 📞 FOTOS NA CHAMADA VOIP -->
+                    <div class="area-chamada-fotos" id="areaFotosChamada" style="display: none;">
+                        <div class="foto-chamada" id="fotoVoce">
+                            <div class="foto-chamada-img">V</div>
+                            <div class="foto-chamada-nome">Você</div>
+                        </div>
+                        <div class="foto-chamada" id="fotoEle">
+                            <div class="foto-chamada-img" id="fotoEleInicial">A</div>
+                            <div class="foto-chamada-nome" id="fotoEleNome">Amigo</div>
+                        </div>
                     </div>
-                    <div class="opcao-status" data-status="ausente" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
-                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #eab308;"></span>
-                        Ausente
-                    </div>
-                    <div class="opcao-status" data-status="ocupado" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
-                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>
-                        Ocupado
-                    </div>
-                    <div class="opcao-status" data-status="silencio" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
-                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #6366f1;"></span>
-                        Modo Silêncio
-                    </div>
-                </div>
 
-                <!-- 👤 MENU DE INFORMAÇÕES DO USUÁRIO -->
-                <div id="menuPerfil" style="
-                    position: absolute;
-                    top: 52px;
-                    left: 16px;
-                    background: rgba(15, 23, 42, 0.95);
-                    backdrop-filter: blur(12px);
-                    border: 1px solid rgba(255,255,255,0.08);
-                    border-radius: 10px;
-                    padding: 14px 16px;
-                    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-                    z-index: 100;
-                    display: none;
-                    min-width: 210px;
-                    font-size: 0.8rem;
-                ">
-                    <div style="font-size: 0.65rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Meu perfil</div>
-                    <div style="margin-bottom: 6px;"><span style="color:#94a3b8;">Nome:</span> <span id="perfilNome">Usuário</span></div>
-                    <div style="margin-bottom: 6px;"><span style="color:#94a3b8;">ID:</span> <span id="perfilId">---</span></div>
-                    <div style="margin-bottom: 6px; display:flex; align-items:center; gap:6px;"><span style="color:#94a3b8;">Status:</span> <span id="perfilStatus" style="display:flex; align-items:center; gap:6px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e;"></span> Disponível</span></div>
-                    <div><span style="color:#94a3b8;">Conectado com:</span> <span id="perfilConectado">Amigo</span></div>
-                </div>
+                    <!-- Status de conexão -->
+                    <div class="status-linha">
+                        <span style="display:flex; align-items:center; gap:6px;">
+                            <button id="btnPerfilInfo" title="Meu perfil" style="background:none; border:none; cursor:pointer; font-size:14px; padding:0;">👤</button>
+                            <span id="nomePar">Você ↔ Amigo</span>
+                        </span>
+                        <span class="status-conectado"><span class="status-luz"></span> Conectado</span>
+                    </div>
 
-                <!-- Botões principais (todos com estado ativo/inativo igual ao Chat) -->
-                <div class="grade-botoes">
-                    <button class="botao-controle botao-inativo" id="btnContatos">
-                        <span class="icone">📇</span>
-                        <span class="rotulo">Contatos</span>
-                    </button>
-                    <button class="botao-controle botao-inativo" id="btnChat">
-                        <span class="icone">💬</span>
-                        <span class="rotulo">Chat</span>
-                    </button>
-                    <button class="botao-controle botao-inativo" id="btnMicrofone">
-                        <span class="icone">🎤</span>
-                        <span class="rotulo">Mudo</span>
-                    </button>
-                    <button class="botao-controle botao-inativo" id="btnTravar" data-acao="travar">
-                        <span class="icone">🔒</span>
-                        <span class="rotulo">Travar</span>
-                    </button>
-                    <button class="botao-controle botao-inativo" id="btnCamera">
-                        <span class="icone">📷</span>
-                        <span class="rotulo">Câmera</span>
-                    </button>
-                    <button class="botao-controle botao-inativo" id="btnTela">
-                        <span class="icone">🖥️</span>
-                        <span class="rotulo">Tela</span>
-                    </button>
-                    <button class="botao-controle botao-inativo" id="btnFoto">
-                        <span class="icone">📸</span>
-                        <span class="rotulo">Foto</span>
-                    </button>
-                    <button class="botao-controle botao-inativo" id="btnSair">
-                        <span class="icone">📤</span>
-                        <span class="rotulo">Sair</span>
-                    </button>
-                </div>
+                    <!-- ⬇️ MENU DE STATUS SUSPENSO -->
+                    <div class="status-linha" style="cursor: pointer;" id="btnAbrirStatus">
+                        <span>Seu status</span>
+                        <span id="textoStatus" style="display: flex; align-items: center; gap: 6px;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e;"></span>
+                            Disponível
+                        </span>
+                    </div>
 
-                <!-- 📇 LISTA DE CONTATOS -->
-                <div id="secaoContatos" style="display: none; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
-                    <input type="text" id="buscaContatos" placeholder="🔍 Buscar contato..." style="
-                        width: 100%;
-                        background: rgba(255,255,255,0.03);
+                    <!-- 📋 MENU SUSPENSO DE STATUS -->
+                    <div id="menuStatus" style="
+                        position: absolute;
+                        top: 145px;
+                        right: 16px;
+                        background: rgba(15, 23, 42, 0.95);
+                        backdrop-filter: blur(12px);
                         border: 1px solid rgba(255,255,255,0.08);
-                        border-radius: 6px;
-                        padding: 6px 10px;
-                        color: white;
-                        font-size: 0.75rem;
-                        outline: none;
-                        margin-bottom: 12px;
+                        border-radius: 10px;
+                        padding: 8px 0;
+                        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+                        z-index: 100;
+                        display: none;
+                        min-width: 160px;
                     ">
-
-                    <!-- 📑 Abas: Favoritos (on/off) | Online (só online) | Contatos (todos, on/off) -->
-                    <div class="abas">
-                        <div class="aba ativa" data-grupo="favoritos">⭐ Favoritos</div>
-                        <div class="aba" data-grupo="online">🟢 Online</div>
-                        <div class="aba" data-grupo="todos">👤 Contatos</div>
+                        <div class="opcao-status" data-status="disponivel" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e;"></span>
+                            Disponível
+                        </div>
+                        <div class="opcao-status" data-status="ausente" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #eab308;"></span>
+                            Ausente
+                        </div>
+                        <div class="opcao-status" data-status="ocupado" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>
+                            Ocupado
+                        </div>
+                        <div class="opcao-status" data-status="silencio" style="padding: 10px 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: background 0.15s;">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: #6366f1;"></span>
+                            Modo Silêncio
+                        </div>
                     </div>
 
-                    <div class="lista-contatos" id="rolagemContatos">
-                        <div id="listaFavoritos"></div>
-                        <div id="listaOnline" style="display:none;"></div>
-                        <div id="listaTodos" style="display:none;"></div>
+                    <!-- 👤 MENU DE INFORMAÇÕES DO USUÁRIO -->
+                    <div id="menuPerfil" style="
+                        position: absolute;
+                        top: 52px;
+                        left: 16px;
+                        background: rgba(15, 23, 42, 0.95);
+                        backdrop-filter: blur(12px);
+                        border: 1px solid rgba(255,255,255,0.08);
+                        border-radius: 10px;
+                        padding: 14px 16px;
+                        box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+                        z-index: 100;
+                        display: none;
+                        min-width: 210px;
+                        font-size: 0.8rem;
+                    ">
+                        <div style="font-size: 0.65rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px;">Meu perfil</div>
+                        <div style="margin-bottom: 6px;"><span style="color:#94a3b8;">Nome:</span> <span id="perfilNome">Usuário</span></div>
+                        <div style="margin-bottom: 6px;"><span style="color:#94a3b8;">ID:</span> <span id="perfilId">---</span></div>
+                        <div style="margin-bottom: 6px; display:flex; align-items:center; gap:6px;"><span style="color:#94a3b8;">Status:</span> <span id="perfilStatus" style="display:flex; align-items:center; gap:6px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #22c55e;"></span> Disponível</span></div>
+                        <div><span style="color:#94a3b8;">Conectado com:</span> <span id="perfilConectado">Amigo</span></div>
                     </div>
-                </div>
 
-                <!-- 🔊 Volume — ícone fixo à esquerda: 🔇 em 0% | 🔊 de 1% a 100% -->
-                <div class="bloco-volume">
-                    <span id="iconeVolume" style="font-size:12px; opacity:0.7; min-width:16px; text-align:center;">🔊</span>
-                    <div class="volume-container">
-                        <input type="range" id="volumeAudio" min="0" max="100" value="75" style="margin:0 8px;">
+                    <!-- Botões principais -->
+                    <div class="grade-botoes">
+                        <button class="botao-controle botao-inativo" id="btnContatos">
+                            <span class="icone">📇</span>
+                            <span class="rotulo">Contatos</span>
+                        </button>
+                        <button class="botao-controle botao-inativo" id="btnChat">
+                            <span class="icone">💬</span>
+                            <span class="rotulo">Chat</span>
+                        </button>
+                        <button class="botao-controle botao-inativo" id="btnMicrofone">
+                            <span class="icone">🎤</span>
+                            <span class="rotulo">Mudo</span>
+                        </button>
+                        <button class="botao-controle botao-inativo" id="btnTravar" data-acao="travar">
+                            <span class="icone">🔒</span>
+                            <span class="rotulo">Travar</span>
+                        </button>
+                        <button class="botao-controle botao-inativo" id="btnCamera">
+                            <span class="icone">📷</span>
+                            <span class="rotulo">Câmera</span>
+                        </button>
+                        <button class="botao-controle botao-inativo" id="btnTela">
+                            <span class="icone">🖥️</span>
+                            <span class="rotulo">Tela</span>
+                        </button>
+                        <button class="botao-controle botao-inativo" id="btnFoto">
+                            <span class="icone">📸</span>
+                            <span class="rotulo">Foto</span>
+                        </button>
+                        <button class="botao-controle botao-inativo" id="btnSair">
+                            <span class="icone">📤</span>
+                            <span class="rotulo">Sair</span>
+                        </button>
                     </div>
-                    <span style="font-size:12px; opacity:0.7; min-width:34px; text-align:right;" id="valorVolume">75%</span>
-                </div>
 
-                <!-- Relógio digital -->
-                <div class="relogio-digital" id="relogioDigital">00:00:00</div>
+                    <!-- 📇 LISTA DE CONTATOS -->
+                    <div id="secaoContatos" style="display: none; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
+                        <input type="text" id="buscaContatos" placeholder="🔍 Buscar contato..." style="
+                            width: 100%;
+                            background: rgba(255,255,255,0.03);
+                            border: 1px solid rgba(255,255,255,0.08);
+                            border-radius: 6px;
+                            padding: 6px 10px;
+                            color: white;
+                            font-size: 0.75rem;
+                            outline: none;
+                            margin-bottom: 12px;
+                        ">
 
-                <!-- Área de CHAT -->
-                <div class="area-chat" id="areaChat">
-                    <!-- 🔍 Busca do chat: só lupa fechada | caixinha + ✕ aberta -->
-                    <div class="busca-chat">
-                        <button class="btn-lupa-chat" id="btnLupaChat" title="Buscar na conversa">🔍</button>
-                        <input type="text" class="input-busca" id="inputBusca" placeholder="Buscar palavra... (Enter = próxima)">
-                        <button class="btn-limpar-busca" id="btnLimparBusca" title="Fechar busca (Esc)">✕</button>
+                        <div class="abas">
+                            <div class="aba ativa" data-grupo="favoritos">⭐ Favoritos</div>
+                            <div class="aba" data-grupo="online">🟢 Online</div>
+                            <div class="aba" data-grupo="todos">👤 Contatos</div>
+                        </div>
+
+                        <div class="lista-contatos" id="rolagemContatos">
+                            <div id="listaFavoritos"></div>
+                            <div id="listaOnline" style="display:none;"></div>
+                            <div id="listaTodos" style="display:none;"></div>
+                            <div id="listaContatosFlutuante" style="display:none;"></div>
+                        </div>
                     </div>
-                    <div id="listaMensagens"></div>
-                    <div class="status-digitando" id="statusDigitando"></div>
-                    <div class="entrada-chat">
-                        <label class="botao-anexo" title="Anexar imagem">
-                            📎
-                            <input type="file" id="inputArquivo" accept="image/*" class="input-arquivo">
-                        </label>
-                        <input type="text" class="input-mensagem" id="inputMensagem" placeholder="Digite sua mensagem...">
-                        <button class="botao-enviar" id="botaoEnviar">➤</button>
+
+                    <!-- 🔊 Volume -->
+                    <div class="bloco-volume">
+                        <span id="iconeVolume" style="font-size:12px; opacity:0.7; min-width:16px; text-align:center;">🔊</span>
+                        <div class="volume-container">
+                            <input type="range" id="volumeAudio" min="0" max="100" value="75" style="margin:0 8px;">
+                        </div>
+                        <span style="font-size:12px; opacity:0.7; min-width:34px; text-align:right;" id="valorVolume">75%</span>
+                    </div>
+
+                    <!-- Relógio digital -->
+                    <div class="relogio-digital" id="relogioDigital">00:00:00</div>
+
+                    <!-- Área de CHAT -->
+                    <div class="area-chat" id="areaChat">
+                        <div class="busca-chat">
+                            <button class="btn-lupa-chat" id="btnLupaChat" title="Buscar na conversa">🔍</button>
+                            <input type="text" class="input-busca" id="inputBusca" placeholder="Buscar palavra... (Enter = próxima)">
+                            <button class="btn-limpar-busca" id="btnLimparBusca" title="Fechar busca (Esc)">✕</button>
+                        </div>
+                        <div id="listaMensagens"></div>
+                        <div class="status-digitando" id="statusDigitando"></div>
+                        <div class="entrada-chat">
+                            <label class="botao-anexo" title="Anexar imagem">
+                                📎
+                                <input type="file" id="inputArquivo" accept="image/*" class="input-arquivo">
+                            </label>
+                            <input type="text" class="input-mensagem" id="inputMensagem" placeholder="Digite sua mensagem...">
+                            <button class="botao-enviar" id="botaoEnviar">➤</button>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-    </section>
+        </section>
 
-    <!-- 📞 PÁGINA SALA DE CHAMADA -->
-    <section id="pag-sala" style="display:none; padding:15px;">
-        <h3 style="margin-bottom:15px;">📞 Sala de Chamada</h3>
-        <div style="text-align:center; padding:20px;">
-            <button id="btnLigar" style="
-                width:120px; height:120px; border-radius:50%;
-                background:linear-gradient(145deg, #22c55e, #16a34a);
-                border:none; color:white; font-size:40px; cursor:pointer;
-                box-shadow:0 4px 15px rgba(34, 197, 94, 0.3);">📞</button>
-            <p style="margin-top:12px; font-size:0.85rem; opacity:0.7;">Clique para conectar</p>
-        </div>
-        <div id="statusConexao" style="
-            padding:12px; border-radius:6px; text-align:center;
-            background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05);
-            font-size:0.8rem; opacity:0.7;">
-            ⏳ Pronto para conectar
-        </div>
-    </section>
+        <!-- 📞 PÁGINA SALA DE CHAMADA -->
+        <section id="pag-sala" style="display:none; padding:15px;">
+            <h3 style="margin-bottom:15px;">📞 Sala de Chamada</h3>
+            <div style="text-align:center; padding:20px;">
+                <button id="btnLigar" style="
+                    width:120px; height:120px; border-radius:50%;
+                    background:linear-gradient(145deg, #22c55e, #16a34a);
+                    border:none; color:white; font-size:40px; cursor:pointer;
+                    box-shadow:0 4px 15px rgba(34, 197, 94, 0.3);">📞</button>
+                <p style="margin-top:12px; font-size:0.85rem; opacity:0.7;">Clique para conectar</p>
+            </div>
+            <div id="statusConexao" style="
+                padding:12px; border-radius:6px; text-align:center;
+                background:rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.05);
+                font-size:0.8rem; opacity:0.7;">
+                ⏳ Pronto para conectar
+            </div>
+        </section>
 
-    <!-- 👥 PÁGINA CONTATOS -->
-    <section id="pag-contatos" style="display:none; padding:15px;">
-        <h3 style="margin-bottom:10px;">👥 Meus Contatos</h3>
-        <input type="text" id="buscaPaginaContatos" placeholder="Buscar contato..." style="
-            width:100%; padding:8px; border-radius:6px; border:none; outline:none;
-            background:rgba(255,255,255,0.05); color:white; margin-bottom:12px;">
-        <div id="listaContatos"></div>
-    </section>
-
-    <!-- 👤 PÁGINA PERFIL -->
-    <section id="pag-perfil" style="display:none; padding:15px;">
-        <h3 style="margin-bottom:15px;">👤 Meu Perfil</h3>
-        <div style="margin-bottom:12px;">
-            <label style="font-size:0.8rem; opacity:0.7; display:block; margin-bottom:4px;">Seu Nome</label>
-            <input type="text" id="meuNomePerfil" placeholder="Digite seu nome..." style="
+        <!-- 👥 PÁGINA CONTATOS -->
+        <section id="pag-contatos" style="display:none; padding:15px;">
+            <h3 style="margin-bottom:10px;">👥 Meus Contatos</h3>
+            <input type="text" id="buscaPaginaContatos" placeholder="Buscar contato..." style="
                 width:100%; padding:8px; border-radius:6px; border:none; outline:none;
-                background:rgba(255,255,255,0.05); color:white;">
-        </div>
-        <div style="margin-bottom:15px;">
-            <label style="font-size:0.8rem; opacity:0.7; display:block; margin-bottom:4px;">Status</label>
-            <select id="meuStatus" style="
-                width:100%; padding:8px; border-radius:6px; border:none;
-                background:rgba(255,255,255,0.05); color:white;">
-                <option value="disponivel">🟢 Disponível</option>
-                <option value="ausente">🟡 Ausente</option>
-                <option value="ocupado">🔴 Ocupado</option>
-                <option value="silencio">🟣 Modo Silêncio</option>
-            </select>
-        </div>
-        <button id="salvarPerfil" style="
-            padding:8px 16px; border-radius:6px; border:none;
-            background:#3b82f6; color:white; cursor:pointer;">Salvar</button>
-    </section>
+                background:rgba(255,255,255,0.05); color:white; margin-bottom:12px;">
+            <div id="listaContatos"></div>
+        </section>
 
-    <!-- ❓ PÁGINA SUPORTE -->
-    <section id="pag-suporte" style="display:none; padding:15px;">
-        <h3 style="margin-bottom:15px;">❓ Suporte</h3>
-        <div style="font-size:0.85rem; line-height:1.8;">
-            <p><strong>📞 Para conectar:</strong> Abra em duas abas e clique em Ligar nos dois.</p>
-            <p><strong>💬 Para conversar:</strong> Digite e envie normalmente após conectado.</p>
-            <p><strong>📸 Arquivos:</strong> Fotos e arquivos funcionam após conexão estabelecida.</p>
-        </div>
-    </section>
+        <!-- 👤 PÁGINA PERFIL -->
+        <section id="pag-perfil" style="display:none; padding:15px;">
+            <h3 style="margin-bottom:15px;">👤 Meu Perfil</h3>
+            <div style="margin-bottom:12px;">
+                <label style="font-size:0.8rem; opacity:0.7; display:block; margin-bottom:4px;">Seu Nome</label>
+                <input type="text" id="meuNomePerfil" placeholder="Digite seu nome..." style="
+                    width:100%; padding:8px; border-radius:6px; border:none; outline:none;
+                    background:rgba(255,255,255,0.05); color:white;">
+            </div>
+            <div style="margin-bottom:15px;">
+                <label style="font-size:0.8rem; opacity:0.7; display:block; margin-bottom:4px;">Status</label>
+                <select id="meuStatus" style="
+                    width:100%; padding:8px; border-radius:6px; border:none;
+                    background:rgba(255,255,255,0.05); color:white;">
+                    <option value="disponivel">🟢 Disponível</option>
+                    <option value="ausente">🟡 Ausente</option>
+                    <option value="ocupado">🔴 Ocupado</option>
+                    <option value="silencio">🟣 Modo Silêncio</option>
+                </select>
+            </div>
+            <button id="salvarPerfil" style="
+                padding:8px 16px; border-radius:6px; border:none;
+                background:#3b82f6; color:white; cursor:pointer;">Salvar</button>
+        </section>
+
+        <!-- ❓ PÁGINA SUPORTE -->
+        <section id="pag-suporte" style="display:none; padding:15px;">
+            <h3 style="margin-bottom:15px;">❓ Suporte</h3>
+            <div style="font-size:0.85rem; line-height:1.8;">
+                <p><strong>📞 Para conectar:</strong> Abra em duas abas e clique em Ligar nos dois.</p>
+                <p><strong>💬 Para conversar:</strong> Digite e envie normalmente após conectado.</p>
+                <p><strong>📸 Arquivos:</strong> Fotos e arquivos funcionam após conexão estabelecida.</p>
+            </div>
+        </section>
     </main>
 
     <!-- 🖱️ JANELINHA DE OPÇÕES DO CONTATO -->
@@ -1386,38 +1373,8 @@
     </div>
 
     <script>
-        // =====================================================
-        // 🪟 TELA FLUTUANTE — Escuta sincronização do principal
-        // =====================================================
-        window.addEventListener('message', (evento) => {
-            if (evento.origin !== window.location.origin) return;
-            if (!evento.data || evento.data.origem === 'flutuante') return;
-
-            if (evento.data.tipo === 'gs_sincronizacao') {
-                const d = evento.data.dados;
-                adicionarMensagemFlutuante(d.texto, d.hora, d.de, false);
-            }
-        });
-
-        function adicionarMensagemFlutuante(texto, hora, de, eEu) {
-            const chatArea = document.getElementById('areaChat');
-            if (!chatArea) return;
-
-            const classe = eEu ? 'mensagem enviada' : 'mensagem recebida';
-            const nomeExibicao = eEu ? 'Você' : de;
-
-            const novaMsg = document.createElement('div');
-            novaMsg.className = classe;
-            novaMsg.innerHTML = `
-                <div class="texto-mensagem"><strong>${nomeExibicao}:</strong> ${texto}</div>
-                <div class="hora">${hora}</div>
-            `;
-            chatArea.appendChild(novaMsg);
-            chatArea.scrollTop = chatArea.scrollHeight;
-        }
-
         // ==========================================
-        // 🎯 FUNÇÃO ÚNICA — BOTÃO ATIVO / INATIVO (igual ao Chat)
+        // 🎯 FUNÇÃO ÚNICA — BOTÃO ATIVO / INATIVO
         // ==========================================
         function definirAtivo(btn, ativo) {
             if (!btn) return;
@@ -1445,7 +1402,7 @@
         const btnRecusar = document.getElementById('btnRecusar');
         const containerPrincipal = document.getElementById('containerPrincipal');
         const botaoPerfil = document.getElementById('botaoPerfil');
-        const botaofecharMenu = document.getElementById('botaoFechar');
+        const botaoFecharMenu = document.getElementById('botaoFechar');
         const anelNotif = document.getElementById('anelNotif');
         const areaFotosChamada = document.getElementById('areaFotosChamada');
         const fotoVoce = document.getElementById('fotoVoce');
@@ -1453,6 +1410,7 @@
 
         let menuAberto = false;
         let emChamada = false;
+        let houveArrasto = false;
 
         function iniciarChamada() {
             telaChamada.classList.remove('ativa', 'aceitando');
@@ -1462,6 +1420,7 @@
             emChamada = true;
             areaFotosChamada.style.display = 'flex';
             fotoVoce.classList.add('falando');
+            ajustarPosicaoMenu();
         }
 
         btnAceitar.addEventListener('click', () => {
@@ -1478,9 +1437,10 @@
             menuAberto = !menuAberto;
             containerPrincipal.classList.toggle('aberto', menuAberto);
             if (!menuAberto) limparNotificacao();
+            ajustarPosicaoMenu();
         });
 
-        botaofecharMenu.addEventListener('click', () => {
+        botaoFecharMenu.addEventListener('click', () => {
             menuAberto = false;
             containerPrincipal.classList.remove('aberto');
         });
@@ -1496,14 +1456,14 @@
         }
 
         // ==========================================
-        // 🔊 VOLUME — 🔇 em 0% | 🔊 de 1% a 100% (ícone fixo à esquerda)
+        // 🔊 VOLUME — 🔇 em 0% | 🔊 de 1% a 100%
         // ==========================================
         const volumeEl = document.getElementById('volumeAudio');
         const valorVolume = document.getElementById('valorVolume');
         const iconeVolume = document.getElementById('iconeVolume');
 
         function atualizarIconeVolume() {
-            const val = parseInt(volumeEl.value);
+            const val = parseInt(volumeEl.value, 10);
             valorVolume.textContent = val + '%';
             iconeVolume.textContent = val === 0 ? '🔇' : '🔊';
         }
@@ -1532,7 +1492,6 @@
             definirAtivo(btnTravar, janelaTravada);
         }
 
-        let houveArrasto = false;
         const MARGEM_TELA = 20;
         const LIMITE_IMA = 80;
         const menuControlesEl = document.getElementById('menuControles');
@@ -1547,7 +1506,7 @@
             const m = menuControlesEl;
             const folga = 8;
             const alturaMenu = m.scrollHeight + 2;
-            const larguraMenu = m.offsetWidth;
+            const larguraMenu = m.offsetWidth || 320;
 
             const espacoAcima = r.bottom - 66 - folga;
             const espacoAbaixo = window.innerHeight - r.bottom - 10 - folga;
@@ -1685,12 +1644,13 @@
         });
 
         // ==========================================
-        // 📇 LISTA DE CONTATOS
+        // 📇 LISTA DE CONTATOS & CONVERSA FLUTUANTE
         // ==========================================
         const secaoContatos = document.getElementById('secaoContatos');
         const listaFavoritos = document.getElementById('listaFavoritos');
         const listaOnline = document.getElementById('listaOnline');
         const listaTodos = document.getElementById('listaTodos');
+        const listaContatosFlutuante = document.getElementById('listaContatosFlutuante');
         const buscaContatos = document.getElementById('buscaContatos');
         const btnContatos = document.getElementById('btnContatos');
 
@@ -1727,24 +1687,6 @@
             renderizarPaginaContatos();
         }
 
-        function renderizarContatos(filtro = '') {
-            const rolagem = document.getElementById('rolagemContatos');
-            const posicao = rolagem ? rolagem.scrollTop : 0;
-            const termo = filtro.toLowerCase();
-            const ordenar = (a, b) => a.nome.localeCompare(b.nome);
-            const filtrados = contatos.filter(c => c.nome.toLowerCase().includes(termo));
-            const vazio = (txt) => `<div style="font-size:0.7rem; color:#475569; padding:4px 8px;">${txt}</div>`;
-
-            const favoritos = filtrados.filter(c => ehFavorito(c.id)).sort(ordenar);
-            const online = filtrados.filter(c => c.online).sort(ordenar);
-            const todos = filtrados.slice().sort(ordenar);
-
-            listaFavoritos.innerHTML = favoritos.length ? favoritos.map(c => criarItem(c, true)).join('') : vazio('Nenhum favorito');
-            listaOnline.innerHTML = online.length ? online.map(c => criarItem(c, false)).join('') : vazio('Ninguém online');
-            listaTodos.innerHTML = todos.length ? todos.map(c => criarItem(c, true)).join('') : vazio('Nenhum contato');
-            if (rolagem) rolagem.scrollTop = posicao;
-        }
-
         function criarItem(contato, mostrarStatus = true) {
             const fav = ehFavorito(contato.id);
             const bolinha = mostrarStatus
@@ -1761,11 +1703,85 @@
             `;
         }
 
+        function renderizarContatos(filtro = '') {
+            const rolagem = document.getElementById('rolagemContatos');
+            const posicao = rolagem ? rolagem.scrollTop : 0;
+            const termo = filtro.toLowerCase();
+            const ordenar = (a, b) => a.nome.localeCompare(b.nome);
+            const filtrados = contatos.filter(c => c.nome.toLowerCase().includes(termo));
+            const vazio = (txt) => `<div style="font-size:0.7rem; color:#475569; padding:4px 8px;">${txt}</div>`;
+
+            const favoritos = filtrados.filter(c => ehFavorito(c.id)).sort(ordenar);
+            const online = filtrados.filter(c => c.online).sort(ordenar);
+            const todos = filtrados.slice().sort(ordenar);
+
+            listaFavoritos.innerHTML = favoritos.length ? favoritos.map(c => criarItem(c, true)).join('') : vazio('Nenhum favorito');
+            listaOnline.innerHTML = online.length ? online.map(c => criarItem(c, false)).join('') : vazio('Ninguém online');
+            listaTodos.innerHTML = todos.length ? todos.map(c => criarItem(c, true)).join('') : vazio('Nenhum contato');
+
+            if (listaContatosFlutuante) {
+                listaContatosFlutuante.innerHTML = todos.length
+                    ? todos.map(c => `<div class="item-contato" data-id="${c.id}" data-contato-id="${c.id}"><div class="nome-contato"><span class="bolinha-status ${c.online ? 'bolinha-online' : ''}"></span><span>${c.nome}</span></div></div>`).join('')
+                    : vazio('Nenhum contato');
+            }
+
+            if (rolagem) rolagem.scrollTop = posicao;
+        }
+
         function mostrarGrupo(grupo) {
             secaoContatos.querySelectorAll('.aba').forEach(a => a.classList.toggle('ativa', a.dataset.grupo === grupo));
             listaFavoritos.style.display = grupo === 'favoritos' ? 'block' : 'none';
             listaOnline.style.display = grupo === 'online' ? 'block' : 'none';
             listaTodos.style.display = grupo === 'todos' ? 'block' : 'none';
+            if (listaContatosFlutuante) listaContatosFlutuante.style.display = 'none';
+        }
+
+        function abrirConversaFlutuante(contatoId, nomeContato) {
+            const contato = contatos.find(c => String(c.id) === String(contatoId));
+            const nomeFinal = nomeContato || (contato ? contato.nome : 'Amigo');
+            definirContatoAtual(nomeFinal, contatoId);
+            garantirJanela();
+            if (!chatVisivel) btnChat.click();
+            inputMensagem.focus();
+        }
+
+        async function carregarContatosFlutuante() {
+            if (typeof supabaseClient === 'undefined' || !supabaseClient?.auth) {
+                renderizarContatos(buscaContatos.value);
+                return;
+            }
+            const { data: { user } } = await supabaseClient.auth.getUser();
+            if (!user) {
+                renderizarContatos(buscaContatos.value);
+                return;
+            }
+
+            const { data, error } = await supabaseClient
+                .from('friend_requests')
+                .select('sender_id, recipient_id, status, profiles!friend_requests_sender_id_fkey(name, avatar_url)')
+                .eq('status', 'accepted')
+                .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`);
+
+            if (error) {
+                console.error('Erro ao carregar contatos:', error);
+                renderizarContatos(buscaContatos.value);
+                return;
+            }
+
+            if (!listaContatosFlutuante) return;
+            listaContatosFlutuante.innerHTML = '';
+            (data || []).forEach(amizade => {
+                const ehRemetente = amizade.sender_id === user.id;
+                const nome = amizade.profiles?.name || 'Contato';
+                const idAlvo = ehRemetente ? amizade.recipient_id : amizade.sender_id;
+
+                const item = document.createElement('div');
+                item.className = 'item-contato';
+                item.textContent = nome;
+                item.dataset.contatoId = idAlvo;
+                item.onclick = () => abrirConversaFlutuante(idAlvo, nome);
+                listaContatosFlutuante.appendChild(item);
+            });
         }
 
         secaoContatos.addEventListener('click', (e) => {
@@ -1787,7 +1803,7 @@
             const aberto = secaoContatos.style.display === 'block';
             secaoContatos.style.display = aberto ? 'none' : 'block';
             definirAtivo(btnContatos, !aberto);
-            if (!aberto) renderizarContatos();
+            if (!aberto) carregarContatosFlutuante();
         });
 
         buscaContatos.addEventListener('input', () => {
@@ -1840,33 +1856,31 @@
 
         document.getElementById('itemContatos').addEventListener('click', () => {
             menuLive.classList.remove('visivel');
-            botaoPerfil.click();
+            garantirJanela();
             setTimeout(() => { if (secaoContatos.style.display !== 'block') btnContatos.click(); }, 150);
         });
         document.getElementById('itemChat').addEventListener('click', () => {
             menuLive.classList.remove('visivel');
-            botaoPerfil.click();
-            setTimeout(() => btnChat.click(), 100);
+            garantirJanela();
+            setTimeout(() => { if (!chatVisivel) btnChat.click(); }, 100);
         });
         document.getElementById('itemAudio').addEventListener('click', () => { menuLive.classList.remove('visivel'); });
         document.getElementById('itemConfig').addEventListener('click', () => { menuLive.classList.remove('visivel'); });
         document.getElementById('itemFotoPerfil').addEventListener('click', () => {
             menuLive.classList.remove('visivel');
-            if (!menuAberto) botaoPerfil.click();
+            garantirJanela();
             setTimeout(() => alternarPerfil(true), 150);
         });
         document.getElementById('itemEncerrar').addEventListener('click', fecharLive);
 
         // ==========================================
-        // 🔍 BUSCA (MENU DA LIVE) — Lupa | caixinha + X
+        // 🔍 BUSCA (MENU DA LIVE)
         // ==========================================
         const btnAbrirBusca = document.getElementById('btnAbrirBusca');
         const inputBuscaLive = document.getElementById('inputBuscaLive');
         const btnFecharBusca = document.getElementById('btnFecharBusca');
-        let buscaVisivel = false;
 
         function abrirBusca() {
-            buscaVisivel = true;
             btnAbrirBusca.classList.add('aberto');
             btnAbrirBusca.style.display = 'none';
             inputBuscaLive.style.display = 'block';
@@ -1878,7 +1892,6 @@
         }
 
         function fecharBusca() {
-            buscaVisivel = false;
             btnAbrirBusca.classList.remove('aberto');
             btnAbrirBusca.style.display = 'flex';
             inputBuscaLive.style.display = 'none';
@@ -1941,6 +1954,7 @@
         });
 
         let nomeContatoAtual = 'Amigo';
+        let destinatarioAtualId = null;
         let contadorMsg = 0;
 
         function definirConfirmacao(msg, status) {
@@ -2088,7 +2102,7 @@
         });
 
         // ==========================================
-        // 🔍 BUSCA NO CHAT — animada | Enter = próxima | Esc = fechar
+        // 🔍 BUSCA NO CHAT
         // ==========================================
         const caixaBuscaChat = document.querySelector('.busca-chat');
         let indiceBusca = -1;
@@ -2215,13 +2229,16 @@
         carregarHistorico();
 
         // ==========================================
-        // 🖱️ JANELINHA DO CONTATO — Chat | Ligação | Transmissão de Tela
+        // 🖱️ JANELINHA DO CONTATO
         // ==========================================
         const overlayContato = document.getElementById('overlayContato');
         let contatoSelecionado = null;
 
-        function definirContatoAtual(nome) {
+        function definirContatoAtual(nome, contatoId = null) {
             nomeContatoAtual = nome;
+            if (contatoId !== null && contatoId !== undefined) {
+                destinatarioAtualId = contatoId;
+            }
             document.getElementById('nomePar').textContent = `Você ↔ ${nome}`;
             document.getElementById('fotoEleNome').textContent = nome;
             document.getElementById('fotoEleInicial').textContent = nome.charAt(0).toUpperCase();
@@ -2259,17 +2276,18 @@
             const botao = e.target.closest('[data-acao-contato]');
             if (!botao || !contatoSelecionado) return;
 
-            definirContatoAtual(contatoSelecionado.nome);
+            const acao = botao.dataset.acaoContato;
+            const selecionado = contatoSelecionado;
             fecharOpcoesContato();
             irParaConversa();
 
-            const acao = botao.dataset.acaoContato;
             if (acao === 'chat') {
-                garantirJanela();
-                if (!chatVisivel) btnChat.click();
+                abrirConversaFlutuante(selecionado.id, selecionado.nome);
             } else if (acao === 'ligacao') {
+                definirContatoAtual(selecionado.nome, selecionado.id);
                 iniciarChamada();
             } else if (acao === 'tela') {
+                definirContatoAtual(selecionado.nome, selecionado.id);
                 garantirJanela();
                 if (!btnTela.classList.contains('ativo')) abrirLive(btnTela);
             }
@@ -2294,7 +2312,7 @@
         });
 
         // ==========================================
-        // 👥 PÁGINA DE CONTATOS (usa os mesmos contatos e favoritos)
+        // 👥 PÁGINA DE CONTATOS
         // ==========================================
         const buscaPaginaContatos = document.getElementById('buscaPaginaContatos');
         const listaPaginaContatos = document.getElementById('listaContatos');
@@ -2319,7 +2337,7 @@
         renderizarPaginaContatos();
 
         // ==========================================
-        // 👤 PERFIL — nome e status salvos (liga com o menu flutuante)
+        // 👤 PERFIL — nome e status salvos
         // ==========================================
         const nomePerfil = document.getElementById('meuNomePerfil');
         const statusPerfil = document.getElementById('meuStatus');
@@ -2393,37 +2411,12 @@
         });
 
         // ==========================================
-        // 🔗 SINCRONIZAÇÃO COM JANELA PRINCIPAL
+        // 💬 ENVIAR E RECEBER MENSAGENS — SUPABASE + SINCRONIZAÇÃO
         // ==========================================
-        const canalPrincipal = new BroadcastChannel('gs_sincronizacao');
         const chatFlutuanteEl = document.getElementById('chatFlutuante');
         const inputFlutuanteEl = document.getElementById('inputFlutuante');
         const btnEnviarFlutuanteEl = document.getElementById('btnEnviarFlutuante');
-
-        canalPrincipal.onmessage = (evento) => {
-            if (!evento.data || evento.data.origem === 'flutuante') return;
-            const { tipo, dados } = evento.data;
-            if (tipo === 'nova_mensagem') {
-                renderizarMsgFlutuante(dados.texto, dados.hora, false);
-            }
-        };
-
-        function enviarDaFlutuanteFlutuante() {
-            const texto = inputFlutuanteEl.value.trim();
-            if (!texto) return;
-
-            const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-            const remetenteAtual = document.getElementById('perfilNome')?.textContent || 'Eu';
-
-            canalPrincipal.postMessage({
-                tipo: 'nova_mensagem',
-                dados: { texto, hora, remetente: remetenteAtual, enviada: true },
-                origem: 'flutuante'
-            });
-
-            renderizarMsgFlutuante(texto, hora, true);
-            inputFlutuanteEl.value = '';
-        }
+        let canalMensagensAtivo = null;
 
         function renderizarMsgFlutuante(texto, hora, enviada) {
             if (!chatFlutuanteEl) return;
@@ -2434,16 +2427,132 @@
             chatFlutuanteEl.scrollTop = chatFlutuanteEl.scrollHeight;
         }
 
-        btnEnviarFlutuanteEl.addEventListener('click', enviarDaFlutuanteFlutuante);
+        // Carrega mensagens antigas entre remetente e destinatário
+        async function carregarMensagens(remetenteId, destinatarioId) {
+            if (!remetenteId || !destinatarioId) return [];
+            const { data, error } = await supabaseClient
+                .from(TABELA_MENSAGENS)
+                .select('*')
+                .or(`and(sender_id.eq.${remetenteId},recipient_id.eq.${destinatarioId}),and(sender_id.eq.${destinatarioId},recipient_id.eq.${remetenteId})`)
+                .order('created_at', { ascending: true });
+
+            if (error) {
+                console.error('Erro ao carregar:', error);
+                return [];
+            }
+            return data || [];
+        }
+
+        // Envia mensagem para o banco Supabase
+        async function enviarMensagemBanco(senderId, recipientId, texto) {
+            const { data, error } = await supabaseClient
+                .from(TABELA_MENSAGENS)
+                .insert([
+                    {
+                        sender_id: senderId,
+                        recipient_id: recipientId,
+                        text: texto
+                    }
+                ]);
+
+            if (error) {
+                console.error('❌ Erro ao enviar:', error);
+                return null;
+            }
+            return data;
+        }
+
+        // Escuta mensagens novas em tempo real
+        function escutarMensagens(nossoId, contatoId, aoReceberMensagem) {
+            const filtro = nossoId && contatoId
+                ? `recipient_id=eq.${nossoId},sender_id=eq.${contatoId}`
+                : undefined;
+
+            const configEvento = {
+                event: 'INSERT',
+                schema: 'public',
+                table: TABELA_MENSAGENS
+            };
+            if (filtro) configEvento.filter = filtro;
+
+            const canal = supabaseClient
+                .channel('mensagens_novas_flutuante')
+                .on('postgres_changes', configEvento, (payload) => {
+                    console.log('📥 Mensagem nova na tela flutuante!', payload.new);
+                    aoReceberMensagem(payload.new);
+                })
+                .subscribe();
+
+            return canal;
+        }
+
+        // Para parar de escutar quando fechar a janela
+        function pararEscuta(canal) {
+            if (canal) supabaseClient.removeChannel(canal);
+        }
+
+        async function enviarMensagemConversa() {
+            const texto = inputFlutuanteEl.value.trim();
+            if (!texto) return;
+
+            const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            renderizarMsgFlutuante(texto, hora, true);
+
+            // Envia para a janela principal via BroadcastChannel
+            canalSincronia.postMessage({
+                origem: 'flutuante',
+                texto: texto,
+                hora: hora,
+                enviada: true
+            });
+
+            // Salva no Supabase
+            try {
+                const user = (await supabaseClient.auth.getUser()).data.user;
+                const senderId = user?.id || 'anon';
+                if (destinatarioAtualId) {
+                    await enviarMensagemBanco(senderId, destinatarioAtualId, texto);
+                } else {
+                    console.log('Aviso: selecione um contato para definir recipient_id antes de salvar no Supabase');
+                }
+            } catch (e) {
+                console.log('Aviso: sem autenticação ou erro ao salvar no Supabase, mensagem exibida localmente');
+            }
+
+            inputFlutuanteEl.value = '';
+        }
+
+        // Escuta mensagens da janela principal
+        canalSincronia.onmessage = (evento) => {
+            if (!evento.data || evento.data.origem === 'flutuante') return;
+            renderizarMsgFlutuante(
+                evento.data.texto,
+                evento.data.hora,
+                evento.data.enviada
+            );
+        };
+
+        // Inicia escuta Realtime da tabela
+        canalMensagensAtivo = escutarMensagens(null, null, (novaMsg) => {
+            const hora = new Date(novaMsg.created_at || new Date()).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            renderizarMsgFlutuante(novaMsg.text, hora, false);
+        });
+
+        window.addEventListener('beforeunload', () => {
+            pararEscuta(canalMensagensAtivo);
+        });
+
+        btnEnviarFlutuanteEl.addEventListener('click', enviarMensagemConversa);
 
         inputFlutuanteEl.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                enviarDaFlutuanteFlutuante();
+                enviarMensagemConversa();
             }
         });
 
-        console.log('%c✨ Guardian Shield Completo com Busca Atualizada!', 'color: #10b981; font-weight: bold;');
+        carregarContatosFlutuante();
+        console.log('%c✨ Guardian Shield Pronto!', 'color: #10b981; font-weight: bold;');
     </script>
 </body>
 </html>
