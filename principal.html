@@ -305,29 +305,34 @@ async function abrir(id) {
         .or(`and(sender_id.eq.${me.id},recipient_id.eq.${id}),and(sender_id.eq.${id},recipient_id.eq.${me.id})`)
         .order('created_at', { ascending: true }).limit(200);
     if (error) return toast('Erro ao carregar mensagens: ' + error.message);
-    if (atual && atual.id === id) data.forEach(bolha);
+    if (atual && atual.id === id) {
+        data.forEach(bolha);
+        ultimas.length = 0; ultimas.push(...data.slice(-40));
+        estadoParaFlutuante();
+    }
 }
 
-async function enviar() {
-    const t = $('mensagemInput').value.trim();
+async function enviar(externo) {
+    const veioDeFora = typeof externo === 'string';
+    const t = (veioDeFora ? externo : $('mensagemInput').value).trim();
     if (!atual) return toast('👥 Escolha um contato em ☰ → Conversas');
     if (!t) return;
     const linha = { sender_id: me.id, recipient_id: atual.id, text: t };
-    if (citando) linha.reply_text = citando;
-    $('mensagemInput').value = '';
+    if (citando && !veioDeFora) linha.reply_text = citando;
+    if (!veioDeFora) $('mensagemInput').value = '';
     const { data, error } = await sb.from('chat_messages').insert(linha).select().single();
-    if (error) { $('mensagemInput').value = t; return toast('Não enviou: ' + error.message); }
-    bolha(data);
-    citando = null; $('respostaCitada').hidden = true;
+    if (error) { if (!veioDeFora) $('mensagemInput').value = t; return toast('Não enviou: ' + error.message); }
+    bolha(data); espelhar(data);
+    if (!veioDeFora) { citando = null; $('respostaCitada').hidden = true; }
 }
-$('btnEnviar').addEventListener('click', enviar);
+$('btnEnviar').addEventListener('click', () => enviar());
 $('mensagemInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); enviar(); } });
 
 function iniciarRealtime() {
     sb.channel('chat-' + me.id)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter: 'recipient_id=eq.' + me.id }, (p) => {
             const m = p.new;
-            if (atual && atual.id === m.sender_id) { bolha(m); return; }
+            if (atual && atual.id === m.sender_id) { bolha(m); espelhar(m); return; }
             naoLidas.set(m.sender_id, (naoLidas.get(m.sender_id) || 0) + 1);
             desenharLista();
             const c = contatos.get(m.sender_id);
@@ -445,6 +450,24 @@ $('btnSair').addEventListener('click', async () => {
     ['usuarioNome', 'usuarioEmail', 'usuarioCodigo'].forEach((k) => localStorage.removeItem(k));
     location.replace('index.html');
 });
+
+/* ---------- Espelho na Tela Flutuante (outra aba, mesmo navegador) ---------- */
+const canal = new BroadcastChannel('gs_sincronizacao');
+const ultimas = [];
+const paraFlutuante = (m) => ({ texto: m.text, hora: hora(m.created_at), enviada: m.sender_id === me.id });
+function estadoParaFlutuante() {
+    canal.postMessage({ tipo: 'gs:estado', contato: atual ? { nome: atual.nome } : null, mensagens: ultimas.map(paraFlutuante) });
+}
+function espelhar(m) {
+    ultimas.push(m); if (ultimas.length > 40) ultimas.shift();
+    canal.postMessage({ tipo: 'gs:msg', mensagem: paraFlutuante(m) });
+}
+canal.onmessage = (e) => {
+    const d = e.data || {};
+    if (d.tipo === 'gs:pedir_estado') estadoParaFlutuante();
+    else if (d.tipo === 'gs:enviar' && typeof d.texto === 'string') enviar(d.texto);
+};
+window.addEventListener('beforeunload', () => canal.postMessage({ tipo: 'gs:fechado' }));
 
 /* ---------- Início ---------- */
 (async () => {
