@@ -9,11 +9,6 @@
         const SUPABASE_URL = 'https://anvdihxzwvbpomejydid.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_3OliyDBDFdpD_skoxIx-EQ_2eRE1tme';
         const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-        // Mantém compatibilidade com nomes já usados no arquivo
-        const supabaseClient = sb;
-        const TABELA_MENSAGENS = 'chat_messages';
-        const canalSincronia = new BroadcastChannel('gs_sincronizacao');
     </script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
@@ -1075,37 +1070,6 @@
         <!-- 💬 PÁGINA CONVERSA -->
         <section id="pag-conversa" style="display:flex; flex-direction:column; height:100%; padding:15px;">
 
-            <!-- ÁREA INDEPENDENTE — CONTATOS + CONVERSA DIRETA NO SUPABASE -->
-            <div style="display:flex; flex:1; min-height:280px; max-height:65vh; background:#0F172A; color:#fff; border:1px solid rgba(255,255,255,.08); border-radius:12px; overflow:hidden; margin-bottom:12px;">
-                <!-- Lista de Contatos (esquerda) -->
-                <div style="width:200px; border-right:1px solid rgba(255,255,255,.08); padding:16px; overflow-y:auto;">
-                    <h3 style="font-size:.9rem; color:#94A3B8; margin-bottom:12px;">Contatos</h3>
-                    <div id="listaContatos"></div>
-                </div>
-
-                <!-- Área de Conversa (direita) -->
-                <div style="flex:1; display:flex; flex-direction:column;">
-                    <!-- Cabeçalho -->
-                    <div style="padding:14px 20px; border-bottom:1px solid rgba(255,255,255,.08);">
-                        <h3 id="nomeContato" style="font-size:.95rem;">Selecione um contato</h3>
-                    </div>
-
-                    <!-- Mensagens -->
-                    <div id="chatArea" style="flex:1; overflow-y:auto; padding:16px;">
-                        <div id="semMsgs" style="text-align:center; padding:40px 20px; color:#64748B; font-size:.9rem;">
-                            💬 Escolha um contato ao lado
-                        </div>
-                    </div>
-
-                    <!-- Input -->
-                    <div style="padding:12px 16px; border-top:1px solid rgba(255,255,255,.08); display:flex; gap:10px;">
-                        <input type="text" id="mensagemInput" placeholder="Digite sua mensagem..."
-                            style="flex:1; padding:10px 14px; background:rgba(30,41,59,.5); border:1px solid rgba(255,255,255,.08); border-radius:8px; color:#fff; outline:none; font-size:.9rem;">
-                        <button id="btnEnviar" style="padding:10px 18px; background:#3B82F6; border:none; border-radius:8px; color:#fff; cursor:pointer;">➤</button>
-                    </div>
-                </div>
-            </div>
-
             <!-- ÁREA DE MENSAGENS DA FLUTUANTE -->
             <div class="chat-flutuante" id="chatFlutuante"></div>
 
@@ -1403,823 +1367,16 @@
     </div>
 
     <script>
-        // ==========================================
-        // 🎯 FUNÇÃO ÚNICA — BOTÃO ATIVO / INATIVO
-        // ==========================================
-        function definirAtivo(btn, ativo) {
-            if (!btn) return;
-            btn.classList.toggle('ativo', ativo);
-            btn.classList.toggle('botao-ativo', ativo);
-            btn.classList.toggle('botao-inativo', !ativo);
-        }
-
-        // ==========================================
-        // 🕐 RELÓGIO DIGITAL
-        // ==========================================
-        const relogio = document.getElementById('relogioDigital');
-        function atualizarRelogio() {
-            const agora = new Date();
-            relogio.textContent = agora.toLocaleTimeString('pt-BR', { hour12: false });
-        }
-        setInterval(atualizarRelogio, 1000);
-        atualizarRelogio();
-
-        // ==========================================
-        // 📞 TELA DE CHAMADA E CONTROLES DE INTERFACE
-        // ==========================================
-        const telaChamada = document.getElementById('telaChamada');
-        const btnAceitar = document.getElementById('btnAceitar');
-        const btnRecusar = document.getElementById('btnRecusar');
-        const containerPrincipal = document.getElementById('containerPrincipal');
-        const botaoPerfil = document.getElementById('botaoPerfil');
-        const botaoFecharMenu = document.getElementById('botaoFechar');
-        const anelNotif = document.getElementById('anelNotif');
-        const areaFotosChamada = document.getElementById('areaFotosChamada');
-        const fotoVoce = document.getElementById('fotoVoce');
-        const fotoEle = document.getElementById('fotoEle');
-
-        let menuAberto = false;
-        let emChamada = false;
-        let houveArrasto = false;
-
-        function iniciarChamada() {
-            telaChamada.classList.remove('ativa', 'aceitando');
-            containerPrincipal.classList.add('visivel');
-            menuAberto = true;
-            containerPrincipal.classList.add('aberto');
-            emChamada = true;
-            areaFotosChamada.style.display = 'flex';
-            fotoVoce.classList.add('falando');
-            ajustarPosicaoMenu();
-        }
-
-        btnAceitar.addEventListener('click', () => {
-            telaChamada.classList.add('aceitando');
-            setTimeout(iniciarChamada, 500);
-        });
-
-        btnRecusar.addEventListener('click', () => {
-            telaChamada.classList.remove('ativa');
-        });
-
-        botaoPerfil.addEventListener('click', () => {
-            if (houveArrasto) { houveArrasto = false; return; }
-            menuAberto = !menuAberto;
-            containerPrincipal.classList.toggle('aberto', menuAberto);
-            if (!menuAberto) limparNotificacao();
-            ajustarPosicaoMenu();
-        });
-
-        botaoFecharMenu.addEventListener('click', () => {
-            menuAberto = false;
-            containerPrincipal.classList.remove('aberto');
-        });
-
-        function novaNotificacao() {
-            anelNotif.classList.remove('piscando');
-            void anelNotif.offsetWidth;
-            anelNotif.classList.add('piscando');
-        }
-
-        function limparNotificacao() {
-            anelNotif.classList.remove('piscando');
-        }
-
-        // ==========================================
-        // 🔊 VOLUME — 🔇 em 0% | 🔊 de 1% a 100%
-        // ==========================================
-        const volumeEl = document.getElementById('volumeAudio');
-        const valorVolume = document.getElementById('valorVolume');
-        const iconeVolume = document.getElementById('iconeVolume');
-
-        function atualizarIconeVolume() {
-            const val = parseInt(volumeEl.value, 10);
-            valorVolume.textContent = val + '%';
-            iconeVolume.textContent = val === 0 ? '🔇' : '🔊';
-        }
-
-        volumeEl.addEventListener('input', atualizarIconeVolume);
-        atualizarIconeVolume();
-
-        // ==========================================
-        // 🪟 JANELA FLUTUANTE — ARRASTAR + TRAVAR
-        // ==========================================
-        const janela = document.querySelector('.janela-flutuante');
-        const btnTravar = document.querySelector('[data-acao="travar"]');
-        let janelaTravada = false;
-        let arrastando = false;
-        let deslocamentoX = 0, deslocamentoY = 0;
-
-        function alternarTravarJanela() {
-            janelaTravada = !janelaTravada;
-            if (janelaTravada) {
-                janela.classList.add('travada');
-                if (btnTravar) btnTravar.querySelector('.icone').textContent = '🔓';
-            } else {
-                janela.classList.remove('travada');
-                if (btnTravar) btnTravar.querySelector('.icone').textContent = '🔒';
-            }
-            definirAtivo(btnTravar, janelaTravada);
-        }
-
-        const MARGEM_TELA = 20;
-        const LIMITE_IMA = 80;
-        const menuControlesEl = document.getElementById('menuControles');
-
-        function pontoDoEvento(e) {
-            const t = e.touches && e.touches[0];
-            return { x: t ? t.clientX : e.clientX, y: t ? t.clientY : e.clientY };
-        }
-
-        function ajustarPosicaoMenu() {
-            const r = janela.getBoundingClientRect();
-            const m = menuControlesEl;
-            const folga = 8;
-            const alturaMenu = m.scrollHeight + 2;
-            const larguraMenu = m.offsetWidth || 320;
-
-            const espacoAcima = r.bottom - 66 - folga;
-            const espacoAbaixo = window.innerHeight - r.bottom - 10 - folga;
-            const abreParaCima = alturaMenu <= espacoAcima || espacoAcima >= espacoAbaixo;
-            const espaco = abreParaCima ? espacoAcima : espacoAbaixo;
-
-            if (abreParaCima) { m.style.bottom = '66px'; m.style.top = 'auto'; }
-            else { m.style.top = 'calc(100% + 10px)'; m.style.bottom = 'auto'; }
-            m.style.maxHeight = Math.max(160, espaco) + 'px';
-
-            const cabeNaEsquerda = (r.right - larguraMenu) >= folga;
-            if (cabeNaEsquerda) { m.style.right = '0'; m.style.left = 'auto'; }
-            else { m.style.left = '0'; m.style.right = 'auto'; }
-
-            m.style.transformOrigin = (abreParaCima ? 'bottom' : 'top') + ' ' + (cabeNaEsquerda ? 'right' : 'left');
-        }
-
-        function aplicarIma() {
-            const r = janela.getBoundingClientRect();
-            const dEsq = r.left, dDir = window.innerWidth - r.right;
-            const dTopo = r.top, dBase = window.innerHeight - r.bottom;
-            let x = r.left, y = r.top;
-            if (Math.min(dEsq, dDir) < LIMITE_IMA) x = dEsq <= dDir ? MARGEM_TELA : window.innerWidth - r.width - MARGEM_TELA;
-            if (Math.min(dTopo, dBase) < LIMITE_IMA) y = dTopo <= dBase ? MARGEM_TELA : window.innerHeight - r.height - MARGEM_TELA;
-            janela.style.left = x + 'px';
-            janela.style.top = y + 'px';
-            janela.style.right = 'auto';
-            janela.style.bottom = 'auto';
-        }
-
-        function manterNaTela() {
-            if (!janela.style.left && !janela.style.top) { ajustarPosicaoMenu(); return; }
-            const r = janela.getBoundingClientRect();
-            const x = Math.max(0, Math.min(r.left, window.innerWidth - r.width));
-            const y = Math.max(0, Math.min(r.top, window.innerHeight - r.height));
-            janela.style.left = x + 'px';
-            janela.style.top = y + 'px';
-            janela.style.right = 'auto';
-            janela.style.bottom = 'auto';
-            ajustarPosicaoMenu();
-        }
-
-        function iniciarArrasto(e) {
-            if (janelaTravada) return;
-            arrastando = true;
-            houveArrasto = false;
-            const rect = janela.getBoundingClientRect();
-            const ponto = pontoDoEvento(e);
-            deslocamentoX = ponto.x - rect.left;
-            deslocamentoY = ponto.y - rect.top;
-            janela.style.transition = 'none';
-        }
-
-        function arrastar(e) {
-            if (!arrastando || janelaTravada) return;
-            e.preventDefault();
-            const ponto = pontoDoEvento(e);
-
-            let novaEsq = ponto.x - deslocamentoX;
-            let novaTop = ponto.y - deslocamentoY;
-
-            const limiteDireita = window.innerWidth - janela.offsetWidth;
-            const limiteInferior = window.innerHeight - janela.offsetHeight;
-
-            novaEsq = Math.max(0, Math.min(novaEsq, limiteDireita));
-            novaTop = Math.max(0, Math.min(novaTop, limiteInferior));
-
-            const rect = janela.getBoundingClientRect();
-            if (Math.abs(novaEsq - rect.left) > 3 || Math.abs(novaTop - rect.top) > 3) houveArrasto = true;
-
-            janela.style.left = novaEsq + 'px';
-            janela.style.top = novaTop + 'px';
-            janela.style.bottom = 'auto';
-            janela.style.right = 'auto';
-            ajustarPosicaoMenu();
-        }
-
-        function pararArrasto() {
-            if (!arrastando) return;
-            arrastando = false;
-            janela.style.transition = 'left 0.25s ease, top 0.25s ease, opacity 0.4s ease, transform 0.4s ease';
-            if (houveArrasto && !janelaTravada) {
-                aplicarIma();
-                setTimeout(ajustarPosicaoMenu, 300);
-            }
-            setTimeout(() => { houveArrasto = false; }, 0);
-        }
-
-        window.addEventListener('resize', manterNaTela);
-        if (window.ResizeObserver) new ResizeObserver(ajustarPosicaoMenu).observe(menuControlesEl);
-        ajustarPosicaoMenu();
-
-        if (btnTravar) btnTravar.addEventListener('click', alternarTravarJanela);
-        const cabecalho = janela?.querySelector('.cabecalho-arrastavel') || janela;
-        cabecalho?.addEventListener('mousedown', iniciarArrasto);
-        document.addEventListener('mousemove', arrastar);
-        document.addEventListener('mouseup', pararArrasto);
-        cabecalho?.addEventListener('touchstart', iniciarArrasto);
-        document.addEventListener('touchmove', arrastar, { passive: false });
-        document.addEventListener('touchend', pararArrasto);
-
-        // ==========================================
-        // 📋 MENU DE STATUS SUSPENSO
-        // ==========================================
-        const btnAbrirStatus = document.getElementById('btnAbrirStatus');
-        const menuStatus = document.getElementById('menuStatus');
-        const textoStatus = document.getElementById('textoStatus');
-        const opcoesStatus = document.querySelectorAll('.opcao-status');
-        let menuStatusAberto = false;
-
-        btnAbrirStatus.addEventListener('click', (e) => {
-            e.stopPropagation();
-            menuStatusAberto = !menuStatusAberto;
-            menuStatus.style.display = menuStatusAberto ? 'block' : 'none';
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!btnAbrirStatus.contains(e.target) && !menuStatus.contains(e.target)) {
-                menuStatusAberto = false;
-                menuStatus.style.display = 'none';
-            }
-        });
-
-        opcoesStatus.forEach(opcao => {
-            opcao.addEventListener('click', () => {
-                const cor = opcao.querySelector('span').style.background;
-                const nome = opcao.textContent.trim();
-                textoStatus.innerHTML = `<span style="width: 8px; height: 8px; border-radius: 50%; background: ${cor};"></span> ${nome}`;
-                const perfilStatusEl = document.getElementById('perfilStatus');
-                if (perfilStatusEl) perfilStatusEl.innerHTML = textoStatus.innerHTML;
-                salvarStatusGlobal(opcao.dataset.status);
-                menuStatus.style.display = 'none';
-                menuStatusAberto = false;
-            });
-        });
-
-        // ==========================================
-        // 📇 LISTA DE CONTATOS FLUTUANTES
-        // ==========================================
-        const secaoContatos = document.getElementById('secaoContatos');
-        const listaFavoritos = document.getElementById('listaFavoritos');
-        const listaOnline = document.getElementById('listaOnline');
-        const listaTodos = document.getElementById('listaTodos');
-        const listaContatosFlutuante = document.getElementById('listaContatosFlutuante');
-        const buscaContatos = document.getElementById('buscaContatos');
-        const btnContatos = document.getElementById('btnContatos');
+        const $ = (id) => document.getElementById(id);
+        let me = null, atual = null, meuNome = 'Eu';
+        let canalDireto = null;
+        let menuAberto = false, emChamada = false, houveArrasto = false;
+        let janelaTravada = false, arrastando = false, deslocamentoX = 0, deslocamentoY = 0;
+        let chatVisivel = false, mudo = false, falandoSouEu = true, menuStatusAberto = false;
+        let indiceBusca = -1, contadorMsg = 0, contatoSelecionado = null;
 
         const contatos = [];
         const CHAVE_FAVORITOS = 'guardian_shield_favoritos';
-
-        function carregarFavoritos() {
-            try {
-                const salvo = localStorage.getItem(CHAVE_FAVORITOS);
-                if (salvo) return JSON.parse(salvo);
-            } catch (e) {}
-            return [];
-        }
-
-        let favoritosIds = carregarFavoritos();
-
-        function ehFavorito(id) {
-            return favoritosIds.includes(String(id));
-        }
-
-        function alternarFavorito(id) {
-            const key = String(id);
-            if (ehFavorito(key)) favoritosIds = favoritosIds.filter(f => f !== key);
-            else favoritosIds.push(key);
-            try { localStorage.setItem(CHAVE_FAVORITOS, JSON.stringify(favoritosIds)); } catch (e) {}
-            renderizarContatos(buscaContatos.value);
-            renderizarPaginaContatos();
-        }
-
-        function criarItem(contato, mostrarStatus = true) {
-            const fav = ehFavorito(contato.id);
-            const bolinha = mostrarStatus
-                ? `<span class="bolinha-status ${contato.online ? 'bolinha-online' : ''}"></span>`
-                : '';
-            return `
-                <div class="item-contato" data-id="${contato.id}">
-                    <div class="nome-contato">
-                        ${bolinha}
-                        <span>${contato.nome}</span>
-                    </div>
-                    <button class="btn-favorito ${fav ? 'favoritado' : ''}" data-id="${contato.id}" title="${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}">${fav ? '★' : '☆'}</button>
-                </div>
-            `;
-        }
-
-        function renderizarContatos(filtro = '') {
-            const rolagem = document.getElementById('rolagemContatos');
-            const posicao = rolagem ? rolagem.scrollTop : 0;
-            const termo = filtro.toLowerCase();
-            const ordenar = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
-            const filtrados = contatos.filter(c => c.nome.toLowerCase().includes(termo));
-            const vazio = (txt) => `<div style="font-size:0.7rem; color:#475569; padding:4px 8px;">${txt}</div>`;
-
-            const favoritos = filtrados.filter(c => ehFavorito(c.id)).sort(ordenar);
-            const online = filtrados.filter(c => c.online).sort(ordenar);
-            const todos = filtrados.slice().sort(ordenar);
-
-            listaFavoritos.innerHTML = favoritos.length ? favoritos.map(c => criarItem(c, true)).join('') : vazio('Nenhum favorito');
-            listaOnline.innerHTML = online.length ? online.map(c => criarItem(c, false)).join('') : vazio('Ninguém online');
-            listaTodos.innerHTML = todos.length ? todos.map(c => criarItem(c, true)).join('') : vazio('Nenhum contato');
-
-            if (listaContatosFlutuante) {
-                listaContatosFlutuante.innerHTML = todos.length
-                    ? todos.map(c => `<div class="item-contato" data-id="${c.id}" data-contato-id="${c.id}"><div class="nome-contato"><span class="bolinha-status ${c.online ? 'bolinha-online' : ''}"></span><span>${c.nome}</span></div></div>`).join('')
-                    : vazio('Nenhum contato');
-            }
-
-            if (rolagem) rolagem.scrollTop = posicao;
-        }
-
-        function mostrarGrupo(grupo) {
-            secaoContatos.querySelectorAll('.aba').forEach(a => a.classList.toggle('ativa', a.dataset.grupo === grupo));
-            listaFavoritos.style.display = grupo === 'favoritos' ? 'block' : 'none';
-            listaOnline.style.display = grupo === 'online' ? 'block' : 'none';
-            listaTodos.style.display = grupo === 'todos' ? 'block' : 'none';
-            if (listaContatosFlutuante) listaContatosFlutuante.style.display = 'none';
-        }
-
-        secaoContatos.addEventListener('click', (e) => {
-            const aba = e.target.closest('.aba');
-            if (aba) { mostrarGrupo(aba.dataset.grupo); return; }
-
-            const estrela = e.target.closest('.btn-favorito');
-            if (estrela) {
-                e.stopPropagation();
-                alternarFavorito(estrela.dataset.id);
-                return;
-            }
-
-            const item = e.target.closest('.item-contato');
-            if (item) abrirOpcoesContato(item.dataset.id);
-        });
-
-        btnContatos.addEventListener('click', () => {
-            const aberto = secaoContatos.style.display === 'block';
-            secaoContatos.style.display = aberto ? 'none' : 'block';
-            definirAtivo(btnContatos, !aberto);
-            if (!aberto) renderizarContatos(buscaContatos.value);
-        });
-
-        buscaContatos.addEventListener('input', () => {
-            renderizarContatos(buscaContatos.value);
-        });
-
-        // ==========================================
-        // 📺 LIVE EM TELA CHEIA & MENU DESLIZANTE
-        // ==========================================
-        const telaLive = document.getElementById('telaLive');
-        const btnFecharLive = document.getElementById('btnFecharLive');
-        const btnCamera = document.getElementById('btnCamera');
-        const btnTela = document.getElementById('btnTela');
-        const btnFoto = document.getElementById('btnFoto');
-        const menuLive = document.getElementById('menuLive');
-        const btnFecharMenuLive = document.getElementById('btnFecharMenuLive');
-
-        function abrirLive(btnOrigem) {
-            telaLive.classList.add('ativa');
-            menuLive.classList.add('visivel');
-            definirAtivo(btnOrigem, true);
-        }
-
-        function fecharLive() {
-            telaLive.classList.remove('ativa');
-            menuLive.classList.remove('visivel');
-            definirAtivo(btnCamera, false);
-            definirAtivo(btnTela, false);
-        }
-
-        btnCamera.addEventListener('click', () => {
-            if (btnCamera.classList.contains('ativo')) fecharLive();
-            else abrirLive(btnCamera);
-        });
-
-        btnTela.addEventListener('click', () => {
-            if (btnTela.classList.contains('ativo')) fecharLive();
-            else abrirLive(btnTela);
-        });
-
-        btnFoto.addEventListener('click', () => {
-            definirAtivo(btnFoto, !btnFoto.classList.contains('ativo'));
-        });
-
-        btnFecharLive.addEventListener('click', fecharLive);
-
-        btnFecharMenuLive.addEventListener('click', () => {
-            menuLive.classList.remove('visivel');
-        });
-
-        document.getElementById('itemContatos').addEventListener('click', () => {
-            menuLive.classList.remove('visivel');
-            garantirJanela();
-            setTimeout(() => { if (secaoContatos.style.display !== 'block') btnContatos.click(); }, 150);
-        });
-        document.getElementById('itemChat').addEventListener('click', () => {
-            menuLive.classList.remove('visivel');
-            garantirJanela();
-            setTimeout(() => { if (!chatVisivel) btnChat.click(); }, 100);
-        });
-        document.getElementById('itemAudio').addEventListener('click', () => { menuLive.classList.remove('visivel'); });
-        document.getElementById('itemConfig').addEventListener('click', () => { menuLive.classList.remove('visivel'); });
-        document.getElementById('itemFotoPerfil').addEventListener('click', () => {
-            menuLive.classList.remove('visivel');
-            garantirJanela();
-            setTimeout(() => alternarPerfil(true), 150);
-        });
-        document.getElementById('itemEncerrar').addEventListener('click', fecharLive);
-
-        // ==========================================
-        // 🔍 BUSCA (MENU DA LIVE)
-        // ==========================================
-        const btnAbrirBusca = document.getElementById('btnAbrirBusca');
-        const inputBuscaLive = document.getElementById('inputBuscaLive');
-        const btnFecharBusca = document.getElementById('btnFecharBusca');
-
-        function abrirBusca() {
-            btnAbrirBusca.classList.add('aberto');
-            btnAbrirBusca.style.display = 'none';
-            inputBuscaLive.style.display = 'block';
-            inputBuscaLive.style.background = 'rgba(255,255,255,0.04)';
-            inputBuscaLive.style.border = '1px solid rgba(59, 130, 246, 0.3)';
-            inputBuscaLive.placeholder = 'Digite para buscar...';
-            inputBuscaLive.focus();
-            btnFecharBusca.style.display = 'flex';
-        }
-
-        function fecharBusca() {
-            btnAbrirBusca.classList.remove('aberto');
-            btnAbrirBusca.style.display = 'flex';
-            inputBuscaLive.style.display = 'none';
-            inputBuscaLive.value = '';
-            btnFecharBusca.style.display = 'none';
-        }
-
-        btnAbrirBusca.addEventListener('click', abrirBusca);
-        btnFecharBusca.addEventListener('click', fecharBusca);
-
-        inputBuscaLive.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') fecharBusca();
-        });
-
-        // ==========================================
-        // 🎤 BOTÕES DE CONTROLE & CHAT FLUTUANTE
-        // ==========================================
-        const btnChat = document.getElementById('btnChat');
-        const btnMicrofone = document.getElementById('btnMicrofone');
-        const btnSair = document.getElementById('btnSair');
-        const areaChat = document.getElementById('areaChat');
-        const listaMensagens = document.getElementById('listaMensagens');
-        const inputMensagem = document.getElementById('inputMensagem');
-        const botaoEnviar = document.getElementById('botaoEnviar');
-        const inputArquivo = document.getElementById('inputArquivo');
-        const inputBusca = document.getElementById('inputBusca');
-        const btnLimparBusca = document.getElementById('btnLimparBusca');
-        const btnLupaChat = document.getElementById('btnLupaChat');
-
-        let chatVisivel = false;
-        let mudo = false;
-        let falandoSouEu = true;
-
-        btnMicrofone.addEventListener('click', () => {
-            mudo = !mudo;
-            definirAtivo(btnMicrofone, mudo);
-            btnMicrofone.querySelector('.icone').textContent = mudo ? '🔇' : '🎤';
-        });
-
-        btnChat.addEventListener('click', () => {
-            chatVisivel = !chatVisivel;
-            areaChat.style.display = chatVisivel ? 'flex' : 'none';
-            definirAtivo(btnChat, chatVisivel);
-            if (chatVisivel) limparNotificacao();
-            else fecharBuscaChat();
-        });
-
-        btnSair.addEventListener('click', () => {
-            definirAtivo(btnSair, true);
-            const confirmou = confirm('Sair da chamada?');
-            definirAtivo(btnSair, false);
-            if (confirmou) {
-                containerPrincipal.classList.remove('visivel', 'aberto');
-                menuAberto = false;
-                emChamada = false;
-                areaFotosChamada.style.display = 'none';
-                fecharLive();
-                resetarSala();
-            }
-        });
-
-        let contadorMsg = 0;
-
-        function definirConfirmacao(msg, status) {
-            const c = msg.querySelector('.confirma');
-            if (!c) return;
-            c.textContent = status === 'enviada' ? '✓' : '✓✓';
-            c.classList.toggle('lida', status === 'lida');
-        }
-
-        function copiarTexto(texto, btn) {
-            const ok = () => {
-                btn.textContent = '✓';
-                setTimeout(() => btn.textContent = '📋', 1500);
-            };
-            const alternativa = () => {
-                const t = document.createElement('textarea');
-                t.value = texto;
-                t.style.position = 'fixed';
-                t.style.opacity = '0';
-                document.body.appendChild(t);
-                t.select();
-                try { document.execCommand('copy'); ok(); } catch (e) {}
-                document.body.removeChild(t);
-            };
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(texto).then(ok).catch(alternativa);
-            } else {
-                alternativa();
-            }
-        }
-
-        function criarElementoMensagem(texto, sua, ehHtml, status, nova) {
-            const msg = document.createElement('div');
-            msg.className = 'mensagem-item' + (sua ? ' sua' : '');
-            msg.dataset.msg = ++contadorMsg;
-
-            const corpo = document.createElement('span');
-            corpo.className = 'texto-mensagem';
-            if (ehHtml) corpo.innerHTML = texto;
-            else corpo.textContent = texto;
-            msg.appendChild(corpo);
-
-            if (!ehHtml) {
-                const btnCopiar = document.createElement('button');
-                btnCopiar.className = 'btn-copiar';
-                btnCopiar.title = 'Copiar texto';
-                btnCopiar.textContent = '📋';
-                btnCopiar.addEventListener('click', () => copiarTexto(texto, btnCopiar));
-                msg.appendChild(btnCopiar);
-            }
-
-            if (sua) {
-                const c = document.createElement('span');
-                c.className = 'confirma';
-                msg.appendChild(c);
-                definirConfirmacao(msg, status || 'enviada');
-            }
-
-            if (nova && !sua) {
-                msg.classList.add('nova-recebida');
-                setTimeout(() => msg.classList.remove('nova-recebida'), 1500);
-            }
-            return msg;
-        }
-
-        inputArquivo.addEventListener('change', (e) => {
-            const arquivo = e.target.files[0];
-            if (arquivo) {
-                const leitor = new FileReader();
-                leitor.onload = function(event) {
-                    const htmlImg = `
-                        <span style="font-size:0.65rem; color:#94a3b8;">📸 Imagem enviada</span>
-                        <img src="${event.target.result}" alt="Imagem" onclick="this.classList.toggle('ampliada')">
-                    `;
-                    const el = criarElementoMensagem(htmlImg, true, true, 'enviada', false);
-                    listaMensagens.appendChild(el);
-                    listaMensagens.scrollTop = listaMensagens.scrollHeight;
-                };
-                leitor.readAsDataURL(arquivo);
-            }
-        });
-
-        // ==========================================
-        // 🔍 BUSCA NO CHAT FLUTUANTE
-        // ==========================================
-        const caixaBuscaChat = document.querySelector('.busca-chat');
-        let indiceBusca = -1;
-
-        function limparDestaquesBusca() {
-            document.querySelectorAll('.mensagem-item.destaque-busca').forEach(m => {
-                m.classList.remove('destaque-busca');
-            });
-            indiceBusca = -1;
-        }
-
-        function abrirBuscaChat() {
-            caixaBuscaChat.classList.add('aberta');
-            inputBusca.focus();
-        }
-
-        function fecharBuscaChat() {
-            caixaBuscaChat.classList.remove('aberta');
-            inputBusca.value = '';
-            inputBusca.blur();
-            limparDestaquesBusca();
-        }
-
-        btnLupaChat.addEventListener('click', abrirBuscaChat);
-        btnLimparBusca.addEventListener('click', fecharBuscaChat);
-
-        inputBusca.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                fecharBuscaChat();
-            } else if (e.key === 'Enter') {
-                e.preventDefault();
-                const achadas = document.querySelectorAll('.mensagem-item.destaque-busca');
-                if (!achadas.length) return;
-                indiceBusca = (indiceBusca + 1) % achadas.length;
-                achadas[indiceBusca].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            }
-        });
-
-        inputBusca.addEventListener('input', () => {
-            const termo = inputBusca.value.trim().toLowerCase();
-            limparDestaquesBusca();
-            if (!termo) return;
-
-            document.querySelectorAll('.mensagem-item').forEach(msg => {
-                const corpo = msg.querySelector('.texto-mensagem');
-                if (corpo && corpo.textContent.toLowerCase().includes(termo)) {
-                    msg.classList.add('destaque-busca');
-                }
-            });
-        });
-
-        // ==========================================
-        // 👤 MENU DE INFORMAÇÕES DO USUÁRIO
-        // ==========================================
-        const btnPerfilInfo = document.getElementById('btnPerfilInfo');
-        const menuPerfil = document.getElementById('menuPerfil');
-
-        function obterIdUsuario() {
-            try {
-                let id = localStorage.getItem('guardian_shield_id');
-                if (!id) {
-                    id = 'GS-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-                    localStorage.setItem('guardian_shield_id', id);
-                }
-                return id;
-            } catch (e) {
-                return 'GS-000000';
-            }
-        }
-
-        document.getElementById('perfilId').textContent = obterIdUsuario();
-
-        function alternarPerfil(abrir) {
-            const mostrar = typeof abrir === 'boolean' ? abrir : menuPerfil.style.display !== 'block';
-            menuPerfil.style.display = mostrar ? 'block' : 'none';
-        }
-
-        btnPerfilInfo.addEventListener('click', (e) => {
-            e.stopPropagation();
-            alternarPerfil();
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!menuPerfil.contains(e.target) && e.target !== btnPerfilInfo) {
-                menuPerfil.style.display = 'none';
-            }
-        });
-
-        setInterval(() => {
-            if (!emChamada) return;
-            falandoSouEu = !falandoSouEu;
-            fotoVoce.classList.toggle('falando', falandoSouEu);
-            fotoEle.classList.toggle('falando', !falandoSouEu);
-        }, 4000);
-
-        // ==========================================
-        // 🖱️ JANELINHA DO CONTATO
-        // ==========================================
-        const overlayContato = document.getElementById('overlayContato');
-        let contatoSelecionado = null;
-
-        function definirContatoAtual(nome) {
-            document.getElementById('nomePar').textContent = `Você ↔ ${nome}`;
-            document.getElementById('fotoEleNome').textContent = nome;
-            document.getElementById('fotoEleInicial').textContent = nome.charAt(0).toUpperCase();
-            document.getElementById('perfilConectado').textContent = nome;
-            document.getElementById('quemEstaChamando').textContent = `De: ${nome}`;
-        }
-
-        function abrirOpcoesContato(id) {
-            const c = contatos.find(x => String(x.id) === String(id));
-            if (!c) return;
-            contatoSelecionado = c;
-            document.getElementById('overlayContatoNome').textContent = c.nome;
-            overlayContato.classList.add('ativo');
-        }
-
-        function fecharOpcoesContato() {
-            overlayContato.classList.remove('ativo');
-        }
-
-        function irParaConversa() {
-            document.querySelector('[data-pagina="conversa"]').click();
-        }
-
-        function garantirJanela() {
-            containerPrincipal.classList.add('visivel');
-            if (!menuAberto) {
-                menuAberto = true;
-                containerPrincipal.classList.add('aberto');
-            }
-            ajustarPosicaoMenu();
-        }
-
-        overlayContato.addEventListener('click', (e) => {
-            if (e.target === overlayContato) { fecharOpcoesContato(); return; }
-            const botao = e.target.closest('[data-acao-contato]');
-            if (!botao || !contatoSelecionado) return;
-
-            const acao = botao.dataset.acaoContato;
-            const selecionado = contatoSelecionado;
-            fecharOpcoesContato();
-            irParaConversa();
-
-            if (acao === 'chat') {
-                definirContatoAtual(selecionado.nome);
-                garantirJanela();
-                if (!chatVisivel) btnChat.click();
-                inputMensagem.focus();
-            } else if (acao === 'ligacao') {
-                definirContatoAtual(selecionado.nome);
-                iniciarChamada();
-            } else if (acao === 'tela') {
-                definirContatoAtual(selecionado.nome);
-                garantirJanela();
-                if (!btnTela.classList.contains('ativo')) abrirLive(btnTela);
-            }
-        });
-
-        document.getElementById('btnFecharOverlayContato').addEventListener('click', fecharOpcoesContato);
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharOpcoesContato(); });
-
-        // ==========================================
-        // 🧭 NAVEGAÇÃO DO MENU PRINCIPAL
-        // ==========================================
-        const botoesMenu = document.querySelectorAll('.menu-btn');
-
-        botoesMenu.forEach(btn => {
-            btn.addEventListener('click', () => {
-                botoesMenu.forEach(b => b.classList.remove('ativo'));
-                btn.classList.add('ativo');
-                document.querySelectorAll('#paginas > section').forEach(pg => pg.style.display = 'none');
-                document.getElementById(`pag-${btn.dataset.pagina}`).style.display = btn.dataset.pagina === 'conversa' ? 'flex' : 'block';
-                if (btn.dataset.pagina === 'contatos') renderizarPaginaContatos();
-            });
-        });
-
-        // ==========================================
-        // 👥 PÁGINA DE CONTATOS
-        // ==========================================
-        const buscaPaginaContatos = document.getElementById('buscaPaginaContatos');
-        const listaPaginaContatos = document.getElementById('listaContatos');
-
-        function renderizarPaginaContatos() {
-            const termo = buscaPaginaContatos.value.toLowerCase();
-            const lista = contatos
-                .filter(c => c.nome.toLowerCase().includes(termo))
-                .sort((a, b) => (ehFavorito(b.id) - ehFavorito(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
-            listaPaginaContatos.innerHTML = lista.length
-                ? lista.map(c => criarItem(c)).join('')
-                : '<p style="opacity:0.5; font-size:0.85rem;">Nenhum contato encontrado</p>';
-        }
-
-        buscaPaginaContatos.addEventListener('input', renderizarPaginaContatos);
-        listaPaginaContatos.addEventListener('click', (e) => {
-            const estrela = e.target.closest('.btn-favorito');
-            if (estrela) { alternarFavorito(estrela.dataset.id); return; }
-            const item = e.target.closest('.item-contato');
-            if (item) abrirOpcoesContato(item.dataset.id);
-        });
-        renderizarPaginaContatos();
-
-        // ==========================================
-        // 👤 PERFIL — nome e status salvos
-        // ==========================================
-        const nomePerfil = document.getElementById('meuNomePerfil');
-        const statusPerfil = document.getElementById('meuStatus');
-        const salvarPerfil = document.getElementById('salvarPerfil');
         const STATUS_INFO = {
             disponivel: { cor: '#22c55e', nome: 'Disponível' },
             ausente:    { cor: '#eab308', nome: 'Ausente' },
@@ -2227,79 +1384,11 @@
             silencio:   { cor: '#6366f1', nome: 'Modo Silêncio' }
         };
 
-        function lerSalvo(chave, padrao) {
-            try { return localStorage.getItem(chave) || padrao; } catch (e) { return padrao; }
-        }
-
-        function aplicarStatus(chave) {
-            const info = STATUS_INFO[chave] || STATUS_INFO.disponivel;
-            const html = `<span style="width: 8px; height: 8px; border-radius: 50%; background: ${info.cor};"></span> ${info.nome}`;
-            textoStatus.innerHTML = html;
-            document.getElementById('perfilStatus').innerHTML = html;
-            statusPerfil.value = STATUS_INFO[chave] ? chave : 'disponivel';
-        }
-
-        function salvarStatusGlobal(chave) {
-            try { localStorage.setItem('guardian_shield_status', chave); } catch (e) {}
-            statusPerfil.value = chave;
-        }
-
-        function aplicarNome(nome) {
-            document.getElementById('perfilNome').textContent = nome || 'Usuário';
-        }
-
-        nomePerfil.value = lerSalvo('guardian_shield_nome', '');
-        aplicarNome(nomePerfil.value);
-        aplicarStatus(lerSalvo('guardian_shield_status', 'disponivel'));
-
-        salvarPerfil.addEventListener('click', () => {
-            try {
-                localStorage.setItem('guardian_shield_nome', nomePerfil.value.trim());
-            } catch (e) {}
-            salvarStatusGlobal(statusPerfil.value);
-            aplicarNome(nomePerfil.value.trim());
-            aplicarStatus(statusPerfil.value);
-            salvarPerfil.textContent = '✓ Salvo!';
-            setTimeout(() => salvarPerfil.textContent = 'Salvar', 1500);
-        });
-
-        // ==========================================
-        // 📞 SALA DE CHAMADA — botão Ligar
-        // ==========================================
-        const btnLigar = document.getElementById('btnLigar');
-        const statusConexao = document.getElementById('statusConexao');
-
-        function resetarSala() {
-            statusConexao.textContent = '⏳ Pronto para conectar';
-            btnLigar.style.background = 'linear-gradient(145deg, #22c55e, #16a34a)';
-            btnLigar.textContent = '📞';
-        }
-
-        btnLigar.addEventListener('click', () => {
-            statusConexao.textContent = '🔄 Conectando...';
-            setTimeout(() => {
-                statusConexao.textContent = '✅ Conectado! Abrindo conversa...';
-                btnLigar.style.background = 'linear-gradient(145deg, #3b82f6, #2563eb)';
-                btnLigar.textContent = '✓';
-                setTimeout(() => {
-                    document.querySelector('[data-pagina="conversa"]').click();
-                    iniciarChamada();
-                }, 800);
-            }, 1500);
-        });
-
-        // ==========================================
-        // 💬 CONEXÃO DIRETA COM SUPABASE — CONTATOS, HISTÓRICO & REALTIME
-        // ==========================================
-        const $ = (id) => document.getElementById(id);
-        let me = null, atual = null, meuNome = 'Eu';
-        let canalDireto = null;
-
-        // Formatação de hora
+        // Formatação de hora e inicial
         const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
         const ini = (n) => (n || '?').trim().charAt(0).toUpperCase();
 
-        // Mostra notificação temporária
+        // Notificação temporária
         function toast(t) {
             const el = document.createElement('div');
             el.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,.95);border:1px solid rgba(255,255,255,.1);padding:10px 16px;border-radius:8px;color:#fff;z-index:9999;';
@@ -2308,41 +1397,91 @@
             setTimeout(() => el.remove(), 3000);
         }
 
-        // Renderiza uma mensagem na tela
+        function definirAtivo(btn, ativo) {
+            if (!btn) return;
+            btn.classList.toggle('ativo', ativo);
+            btn.classList.toggle('botao-ativo', ativo);
+            btn.classList.toggle('botao-inativo', !ativo);
+        }
+
+        // Relógio digital
+        function atualizarRelogio() {
+            const relogio = $('relogioDigital');
+            if (relogio) relogio.textContent = new Date().toLocaleTimeString('pt-BR', { hour12: false });
+        }
+        setInterval(atualizarRelogio, 1000);
+        atualizarRelogio();
+
+        // Renderiza uma mensagem na tela (flutuante + área de chat)
         function bolha(m) {
+            if (!m) return;
+            const sou = me && m.sender_id === me.id;
+            const horaStr = hora(m.created_at || new Date().toISOString());
+
+            const flutuante = $('chatFlutuante');
+            if (flutuante) {
+                const div = document.createElement('div');
+                div.className = `msg-flutuante ${sou ? 'msg-enviada' : 'msg-recebida'}`;
+                const corpo = document.createElement('div');
+                corpo.textContent = m.text;
+                const h = document.createElement('div');
+                h.className = 'hora';
+                h.textContent = horaStr;
+                div.append(corpo, h);
+                flutuante.appendChild(div);
+                flutuante.scrollTop = flutuante.scrollHeight;
+            }
+
+            const lista = $('listaMensagens');
+            if (lista) {
+                const item = document.createElement('div');
+                item.className = 'mensagem-item' + (sou ? ' sua' : '');
+                item.dataset.msg = ++contadorMsg;
+                const corpo = document.createElement('span');
+                corpo.className = 'texto-mensagem';
+                corpo.textContent = m.text;
+                item.appendChild(corpo);
+                if (sou) {
+                    const c = document.createElement('span');
+                    c.className = 'confirma lida';
+                    c.textContent = '✓✓';
+                    item.appendChild(c);
+                }
+                lista.appendChild(item);
+                lista.scrollTop = lista.scrollHeight;
+            }
+
             const area = $('chatArea');
-            if (!area || !me || !m) return;
-            if ($('semMsgs') && !$('semMsgs').hidden) $('semMsgs').hidden = true;
-
-            const sou = m.sender_id === me.id;
-            const d = document.createElement('div');
-            d.className = 'bolha-msg';
-            d.style.cssText = `max-width:80%; padding:8px 12px; border-radius:14px; margin-bottom:8px; font-size:.9rem; ${
-                sou ? 'background:rgba(59,130,246,.25); margin-left:auto; border-bottom-right-radius:4px;'
-                    : 'background:rgba(30,41,59,.8); border-bottom-left-radius:4px;'
-            }`;
-
-            const t = document.createElement('div');
-            t.style.wordBreak = 'break-word';
-            t.textContent = m.text;
-
-            const h = document.createElement('div');
-            h.style.fontSize = '.7rem';
-            h.style.opacity = '.5';
-            h.style.marginTop = '4px';
-            h.style.textAlign = sou ? 'right' : 'left';
-            h.textContent = hora(m.created_at || new Date().toISOString());
-
-            d.append(t, h);
-            area.appendChild(d);
-            area.scrollTop = area.scrollHeight;
+            if (area && me) {
+                if ($('semMsgs') && !$('semMsgs').hidden) $('semMsgs').hidden = true;
+                const d = document.createElement('div');
+                d.className = 'bolha-msg';
+                d.style.cssText = `max-width:80%; padding:8px 12px; border-radius:14px; margin-bottom:8px; font-size:.9rem; ${
+                    sou ? 'background:rgba(59,130,246,.25); margin-left:auto; border-bottom-right-radius:4px;'
+                        : 'background:rgba(30,41,59,.8); border-bottom-left-radius:4px;'
+                }`;
+                const t = document.createElement('div');
+                t.style.wordBreak = 'break-word';
+                t.textContent = m.text;
+                const h = document.createElement('div');
+                h.style.fontSize = '.7rem';
+                h.style.opacity = '.5';
+                h.style.marginTop = '4px';
+                h.style.textAlign = sou ? 'right' : 'left';
+                h.textContent = horaStr;
+                d.append(t, h);
+                area.appendChild(d);
+                area.scrollTop = area.scrollHeight;
+            }
         }
 
         // Carrega histórico de mensagens com um contato
         async function carregarMensagens(id) {
+            if (!me || !id) return;
             const area = $('chatArea');
-            if (!area || !me) return;
-            area.querySelectorAll('.bolha-msg').forEach(m => m.remove());
+            if (area) area.querySelectorAll('.bolha-msg').forEach(m => m.remove());
+            if ($('chatFlutuante')) $('chatFlutuante').innerHTML = '';
+            if ($('listaMensagens')) $('listaMensagens').innerHTML = '';
             if ($('semMsgs')) $('semMsgs').hidden = false;
 
             const { data, error } = await sb.from('chat_messages').select('*')
@@ -2374,12 +1513,6 @@
                 return toast('Não enviou: ' + error.message);
             }
             bolha(data);
-            canalSincronia.postMessage({
-                origem: 'flutuante',
-                texto: data.text,
-                hora: hora(data.created_at || new Date().toISOString()),
-                enviada: true
-            });
         }
 
         // Escuta mensagens novas em tempo real
@@ -2393,6 +1526,12 @@
                     if (!m || m.sender_id === me.id) return;
                     if (atual && (m.sender_id === atual.id || m.recipient_id === atual.id)) {
                         bolha(m);
+                        const anel = $('anelNotif');
+                        if (anel) {
+                            anel.classList.remove('piscando');
+                            void anel.offsetWidth;
+                            anel.classList.add('piscando');
+                        }
                     }
                 })
                 .subscribe((status) => {
@@ -2400,6 +1539,98 @@
                         toast('⚠️ Verifique se o Realtime está ativado na tabela chat_messages');
                     }
                 });
+        }
+
+        // Favoritos e renderização de contatos
+        function carregarFavoritos() {
+            try {
+                const salvo = localStorage.getItem(CHAVE_FAVORITOS);
+                if (salvo) return JSON.parse(salvo);
+            } catch (e) {}
+            return [];
+        }
+        let favoritosIds = carregarFavoritos();
+
+        function ehFavorito(id) {
+            return favoritosIds.includes(String(id));
+        }
+
+        function alternarFavorito(id) {
+            const key = String(id);
+            if (ehFavorito(key)) favoritosIds = favoritosIds.filter(f => f !== key);
+            else favoritosIds.push(key);
+            try { localStorage.setItem(CHAVE_FAVORITOS, JSON.stringify(favoritosIds)); } catch (e) {}
+            renderizarContatos($('buscaContatos')?.value || '');
+            renderizarPaginaContatos();
+        }
+
+        function criarItem(contato, mostrarStatus = true) {
+            const fav = ehFavorito(contato.id);
+            const bolinha = mostrarStatus
+                ? `<span class="bolinha-status ${contato.online ? 'bolinha-online' : ''}"></span>`
+                : '';
+            return `
+                <div class="item-contato" data-id="${contato.id}">
+                    <div class="nome-contato">
+                        ${bolinha}
+                        <span>${contato.nome}</span>
+                    </div>
+                    <button class="btn-favorito ${fav ? 'favoritado' : ''}" data-id="${contato.id}" title="${fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}">${fav ? '★' : '☆'}</button>
+                </div>
+            `;
+        }
+
+        function definirContatoAtual(nome) {
+            if ($('nomePar')) $('nomePar').textContent = `Você ↔ ${nome}`;
+            if ($('fotoEleNome')) $('fotoEleNome').textContent = nome;
+            if ($('fotoEleInicial')) $('fotoEleInicial').textContent = nome.charAt(0).toUpperCase();
+            if ($('perfilConectado')) $('perfilConectado').textContent = nome;
+            if ($('quemEstaChamando')) $('quemEstaChamando').textContent = `De: ${nome}`;
+            if ($('nomeContato')) $('nomeContato').textContent = nome;
+        }
+
+        function selecionarContato(p) {
+            if (!p) return;
+            atual = p;
+            definirContatoAtual(p.name || p.nome || 'Usuário');
+            carregarMensagens(p.id);
+        }
+
+        function renderizarContatos(filtro = '') {
+            const rolagem = $('rolagemContatos');
+            const posicao = rolagem ? rolagem.scrollTop : 0;
+            const termo = filtro.toLowerCase();
+            const ordenar = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+            const filtrados = contatos.filter(c => c.nome.toLowerCase().includes(termo));
+            const vazio = (txt) => `<div style="font-size:0.7rem; color:#475569; padding:4px 8px;">${txt}</div>`;
+
+            const favoritos = filtrados.filter(c => ehFavorito(c.id)).sort(ordenar);
+            const online = filtrados.filter(c => c.online).sort(ordenar);
+            const todos = filtrados.slice().sort(ordenar);
+
+            if ($('listaFavoritos')) $('listaFavoritos').innerHTML = favoritos.length ? favoritos.map(c => criarItem(c, true)).join('') : vazio('Nenhum favorito');
+            if ($('listaOnline')) $('listaOnline').innerHTML = online.length ? online.map(c => criarItem(c, false)).join('') : vazio('Ninguém online');
+            if ($('listaTodos')) $('listaTodos').innerHTML = todos.length ? todos.map(c => criarItem(c, true)).join('') : vazio('Nenhum contato');
+
+            if ($('listaContatosFlutuante')) {
+                $('listaContatosFlutuante').innerHTML = todos.length
+                    ? todos.map(c => `<div class="item-contato" data-id="${c.id}" data-contato-id="${c.id}"><div class="nome-contato"><span class="bolinha-status ${c.online ? 'bolinha-online' : ''}"></span><span>${c.nome}</span></div></div>`).join('')
+                    : vazio('Nenhum contato');
+            }
+
+            if (rolagem) rolagem.scrollTop = posicao;
+        }
+
+        function renderizarPaginaContatos() {
+            const listaEl = $('listaPaginaContatos');
+            if (!listaEl) return;
+            const termo = ($('buscaPaginaContatos')?.value || '').toLowerCase();
+            const lista = contatos
+                .filter(c => c.nome.toLowerCase().includes(termo))
+                .sort((a, b) => (ehFavorito(b.id) - ehFavorito(a.id)) || a.nome.localeCompare(b.nome, 'pt-BR'));
+            listaEl.innerHTML = lista.length
+                ? lista.map(c => criarItem(c)).join('')
+                : '<p style="opacity:0.5; font-size:0.85rem;">Nenhum contato encontrado</p>';
         }
 
         // Carrega lista de contatos
@@ -2414,13 +1645,12 @@
             ))];
 
             const lista = $('listaContatos');
-            if (!lista) return;
-            lista.innerHTML = '';
+            if (lista) lista.innerHTML = '';
 
             if (ids.length === 0) {
-                lista.innerHTML = '<div style="padding:10px 14px;color:#64748B;font-size:.85rem;">Nenhum contato</div>';
+                if (lista) lista.innerHTML = '<div style="padding:10px 14px;color:#64748B;font-size:.85rem;">Nenhum contato</div>';
                 contatos.splice(0, contatos.length);
-                renderizarContatos(buscaContatos ? buscaContatos.value : '');
+                renderizarContatos($('buscaContatos')?.value || '');
                 renderizarPaginaContatos();
                 return;
             }
@@ -2431,12 +1661,12 @@
             contatos.splice(0, contatos.length, ...ordenados.map(p => ({
                 id: p.id,
                 nome: p.name || 'Usuário',
-                favorito: false,
                 online: true
             })));
-            renderizarContatos(buscaContatos ? buscaContatos.value : '');
+            renderizarContatos($('buscaContatos')?.value || '');
             renderizarPaginaContatos();
 
+            if (!lista) return;
             if (ordenados.length === 0) {
                 lista.innerHTML = '<div style="padding:10px 14px;color:#64748B;font-size:.85rem;">Nenhum contato</div>';
                 return;
@@ -2453,16 +1683,461 @@
                     <span style="font-size:.9rem;">${p.name || 'Usuário'}</span>
                 `;
                 el.addEventListener('click', () => {
-                    atual = p;
-                    definirContatoAtual(p.name || 'Usuário');
-                    if ($('nomeContato')) $('nomeContato').textContent = p.name || 'Usuário';
-                    carregarMensagens(p.id);
+                    selecionarContato(p);
                     document.querySelectorAll('.contato-item').forEach(item => item.style.background = '');
                     el.style.background = 'rgba(59,130,246,.15)';
                 });
                 lista.appendChild(el);
             });
         }
+
+        // Chamada, janela flutuante, live, menu e perfil
+        const janela = document.querySelector('.janela-flutuante');
+        const menuControlesEl = $('menuControles');
+
+        function iniciarChamada() {
+            $('telaChamada')?.classList.remove('ativa', 'aceitando');
+            $('containerPrincipal')?.classList.add('visivel');
+            menuAberto = true;
+            $('containerPrincipal')?.classList.add('aberto');
+            emChamada = true;
+            if ($('areaFotosChamada')) $('areaFotosChamada').style.display = 'flex';
+            $('fotoVoce')?.classList.add('falando');
+            ajustarPosicaoMenu();
+        }
+
+        function garantirJanela() {
+            $('containerPrincipal')?.classList.add('visivel');
+            if (!menuAberto) {
+                menuAberto = true;
+                $('containerPrincipal')?.classList.add('aberto');
+            }
+            ajustarPosicaoMenu();
+        }
+
+        function ajustarPosicaoMenu() {
+            if (!janela || !menuControlesEl) return;
+            const r = janela.getBoundingClientRect();
+            const m = menuControlesEl;
+            const folga = 8;
+            const alturaMenu = m.scrollHeight + 2;
+            const larguraMenu = m.offsetWidth || 320;
+            const espacoAcima = r.bottom - 66 - folga;
+            const espacoAbaixo = window.innerHeight - r.bottom - 10 - folga;
+            const abreParaCima = alturaMenu <= espacoAcima || espacoAcima >= espacoAbaixo;
+            const espaco = abreParaCima ? espacoAcima : espacoAbaixo;
+
+            if (abreParaCima) { m.style.bottom = '66px'; m.style.top = 'auto'; }
+            else { m.style.top = 'calc(100% + 10px)'; m.style.bottom = 'auto'; }
+            m.style.maxHeight = Math.max(160, espaco) + 'px';
+
+            const cabeNaEsquerda = (r.right - larguraMenu) >= folga;
+            if (cabeNaEsquerda) { m.style.right = '0'; m.style.left = 'auto'; }
+            else { m.style.left = '0'; m.style.right = 'auto'; }
+            m.style.transformOrigin = (abreParaCima ? 'bottom' : 'top') + ' ' + (cabeNaEsquerda ? 'right' : 'left');
+        }
+
+        function aplicarIma() {
+            if (!janela) return;
+            const r = janela.getBoundingClientRect();
+            const dEsq = r.left, dDir = window.innerWidth - r.right;
+            const dTopo = r.top, dBase = window.innerHeight - r.bottom;
+            let x = r.left, y = r.top;
+            if (Math.min(dEsq, dDir) < 80) x = dEsq <= dDir ? 20 : window.innerWidth - r.width - 20;
+            if (Math.min(dTopo, dBase) < 80) y = dTopo <= dBase ? 20 : window.innerHeight - r.height - 20;
+            janela.style.left = x + 'px';
+            janela.style.top = y + 'px';
+            janela.style.right = 'auto';
+            janela.style.bottom = 'auto';
+        }
+
+        function manterNaTela() {
+            if (!janela) return;
+            if (!janela.style.left && !janela.style.top) { ajustarPosicaoMenu(); return; }
+            const r = janela.getBoundingClientRect();
+            janela.style.left = Math.max(0, Math.min(r.left, window.innerWidth - r.width)) + 'px';
+            janela.style.top = Math.max(0, Math.min(r.top, window.innerHeight - r.height)) + 'px';
+            janela.style.right = 'auto';
+            janela.style.bottom = 'auto';
+            ajustarPosicaoMenu();
+        }
+
+        function pontoDoEvento(e) {
+            const t = e.touches && e.touches[0];
+            return { x: t ? t.clientX : e.clientX, y: t ? t.clientY : e.clientY };
+        }
+
+        function iniciarArrasto(e) {
+            if (janelaTravada || !janela) return;
+            arrastando = true;
+            houveArrasto = false;
+            const rect = janela.getBoundingClientRect();
+            const ponto = pontoDoEvento(e);
+            deslocamentoX = ponto.x - rect.left;
+            deslocamentoY = ponto.y - rect.top;
+            janela.style.transition = 'none';
+        }
+
+        function arrastar(e) {
+            if (!arrastando || janelaTravada || !janela) return;
+            e.preventDefault();
+            const ponto = pontoDoEvento(e);
+            const novaEsq = Math.max(0, Math.min(ponto.x - deslocamentoX, window.innerWidth - janela.offsetWidth));
+            const novaTop = Math.max(0, Math.min(ponto.y - deslocamentoY, window.innerHeight - janela.offsetHeight));
+            const rect = janela.getBoundingClientRect();
+            if (Math.abs(novaEsq - rect.left) > 3 || Math.abs(novaTop - rect.top) > 3) houveArrasto = true;
+            janela.style.left = novaEsq + 'px';
+            janela.style.top = novaTop + 'px';
+            janela.style.bottom = 'auto';
+            janela.style.right = 'auto';
+            ajustarPosicaoMenu();
+        }
+
+        function pararArrasto() {
+            if (!arrastando || !janela) return;
+            arrastando = false;
+            janela.style.transition = 'left 0.25s ease, top 0.25s ease, opacity 0.4s ease, transform 0.4s ease';
+            if (houveArrasto && !janelaTravada) {
+                aplicarIma();
+                setTimeout(ajustarPosicaoMenu, 300);
+            }
+            setTimeout(() => { houveArrasto = false; }, 0);
+        }
+
+        window.addEventListener('resize', manterNaTela);
+        if (window.ResizeObserver && menuControlesEl) new ResizeObserver(ajustarPosicaoMenu).observe(menuControlesEl);
+        ajustarPosicaoMenu();
+
+        const cabecalho = janela?.querySelector('.cabecalho-arrastavel') || janela;
+        cabecalho?.addEventListener('mousedown', iniciarArrasto);
+        document.addEventListener('mousemove', arrastar);
+        document.addEventListener('mouseup', pararArrasto);
+        cabecalho?.addEventListener('touchstart', iniciarArrasto);
+        document.addEventListener('touchmove', arrastar, { passive: false });
+        document.addEventListener('touchend', pararArrasto);
+
+        $('btnTravar')?.addEventListener('click', () => {
+            janelaTravada = !janelaTravada;
+            janela?.classList.toggle('travada', janelaTravada);
+            const icone = $('btnTravar')?.querySelector('.icone');
+            if (icone) icone.textContent = janelaTravada ? '🔓' : '🔒';
+            definirAtivo($('btnTravar'), janelaTravada);
+        });
+
+        $('btnAceitar')?.addEventListener('click', () => {
+            $('telaChamada')?.classList.add('aceitando');
+            setTimeout(iniciarChamada, 500);
+        });
+        $('btnRecusar')?.addEventListener('click', () => $('telaChamada')?.classList.remove('ativa'));
+
+        $('botaoPerfil')?.addEventListener('click', () => {
+            if (houveArrasto) { houveArrasto = false; return; }
+            menuAberto = !menuAberto;
+            $('containerPrincipal')?.classList.toggle('aberto', menuAberto);
+            if (!menuAberto) $('anelNotif')?.classList.remove('piscando');
+            ajustarPosicaoMenu();
+        });
+        $('botaoFechar')?.addEventListener('click', () => {
+            menuAberto = false;
+            $('containerPrincipal')?.classList.remove('aberto');
+        });
+
+        function atualizarIconeVolume() {
+            const val = parseInt($('volumeAudio')?.value || '75', 10);
+            if ($('valorVolume')) $('valorVolume').textContent = val + '%';
+            if ($('iconeVolume')) $('iconeVolume').textContent = val === 0 ? '🔇' : '🔊';
+        }
+        $('volumeAudio')?.addEventListener('input', atualizarIconeVolume);
+        atualizarIconeVolume();
+
+        $('btnAbrirStatus')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            menuStatusAberto = !menuStatusAberto;
+            if ($('menuStatus')) $('menuStatus').style.display = menuStatusAberto ? 'block' : 'none';
+        });
+
+        document.querySelectorAll('.opcao-status').forEach(opcao => {
+            opcao.addEventListener('click', () => {
+                const cor = opcao.querySelector('span')?.style.background || '#22c55e';
+                const nome = opcao.textContent.trim();
+                const html = `<span style="width: 8px; height: 8px; border-radius: 50%; background: ${cor};"></span> ${nome}`;
+                if ($('textoStatus')) $('textoStatus').innerHTML = html;
+                if ($('perfilStatus')) $('perfilStatus').innerHTML = html;
+                try { localStorage.setItem('guardian_shield_status', opcao.dataset.status); } catch (e) {}
+                if ($('meuStatus')) $('meuStatus').value = opcao.dataset.status;
+                if ($('menuStatus')) $('menuStatus').style.display = 'none';
+                menuStatusAberto = false;
+            });
+        });
+
+        $('secaoContatos')?.addEventListener('click', (e) => {
+            const aba = e.target.closest('.aba');
+            if (aba) {
+                const grupo = aba.dataset.grupo;
+                $('secaoContatos').querySelectorAll('.aba').forEach(a => a.classList.toggle('ativa', a.dataset.grupo === grupo));
+                if ($('listaFavoritos')) $('listaFavoritos').style.display = grupo === 'favoritos' ? 'block' : 'none';
+                if ($('listaOnline')) $('listaOnline').style.display = grupo === 'online' ? 'block' : 'none';
+                if ($('listaTodos')) $('listaTodos').style.display = grupo === 'todos' ? 'block' : 'none';
+                if ($('listaContatosFlutuante')) $('listaContatosFlutuante').style.display = 'none';
+                return;
+            }
+            const estrela = e.target.closest('.btn-favorito');
+            if (estrela) {
+                e.stopPropagation();
+                alternarFavorito(estrela.dataset.id);
+                return;
+            }
+            const item = e.target.closest('.item-contato');
+            if (item) abrirOpcoesContato(item.dataset.id);
+        });
+
+        $('btnContatos')?.addEventListener('click', () => {
+            const sec = $('secaoContatos');
+            if (!sec) return;
+            const aberto = sec.style.display === 'block';
+            sec.style.display = aberto ? 'none' : 'block';
+            definirAtivo($('btnContatos'), !aberto);
+            if (!aberto) renderizarContatos($('buscaContatos')?.value || '');
+        });
+        $('buscaContatos')?.addEventListener('input', (e) => renderizarContatos(e.target.value));
+
+        function abrirLive(btnOrigem) {
+            $('telaLive')?.classList.add('ativa');
+            $('menuLive')?.classList.add('visivel');
+            definirAtivo(btnOrigem, true);
+        }
+
+        function fecharLive() {
+            $('telaLive')?.classList.remove('ativa');
+            $('menuLive')?.classList.remove('visivel');
+            definirAtivo($('btnCamera'), false);
+            definirAtivo($('btnTela'), false);
+        }
+
+        $('btnCamera')?.addEventListener('click', () => $('btnCamera').classList.contains('ativo') ? fecharLive() : abrirLive($('btnCamera')));
+        $('btnTela')?.addEventListener('click', () => $('btnTela').classList.contains('ativo') ? fecharLive() : abrirLive($('btnTela')));
+        $('btnFoto')?.addEventListener('click', () => definirAtivo($('btnFoto'), !$('btnFoto').classList.contains('ativo')));
+        $('btnFecharLive')?.addEventListener('click', fecharLive);
+        $('btnFecharMenuLive')?.addEventListener('click', () => $('menuLive')?.classList.remove('visivel'));
+        $('itemEncerrar')?.addEventListener('click', fecharLive);
+
+        $('itemContatos')?.addEventListener('click', () => {
+            $('menuLive')?.classList.remove('visivel');
+            garantirJanela();
+            setTimeout(() => { if ($('secaoContatos')?.style.display !== 'block') $('btnContatos')?.click(); }, 150);
+        });
+        $('itemChat')?.addEventListener('click', () => {
+            $('menuLive')?.classList.remove('visivel');
+            garantirJanela();
+            setTimeout(() => { if (!chatVisivel) $('btnChat')?.click(); }, 100);
+        });
+        $('itemAudio')?.addEventListener('click', () => $('menuLive')?.classList.remove('visivel'));
+        $('itemConfig')?.addEventListener('click', () => $('menuLive')?.classList.remove('visivel'));
+        $('itemFotoPerfil')?.addEventListener('click', () => {
+            $('menuLive')?.classList.remove('visivel');
+            garantirJanela();
+            setTimeout(() => {
+                if ($('menuPerfil')) $('menuPerfil').style.display = $('menuPerfil').style.display !== 'block' ? 'block' : 'none';
+            }, 150);
+        });
+
+        $('btnAbrirBusca')?.addEventListener('click', () => {
+            $('btnAbrirBusca').classList.add('aberto');
+            $('btnAbrirBusca').style.display = 'none';
+            if ($('inputBuscaLive')) {
+                $('inputBuscaLive').style.display = 'block';
+                $('inputBuscaLive').placeholder = 'Digite para buscar...';
+                $('inputBuscaLive').focus();
+            }
+            if ($('btnFecharBusca')) $('btnFecharBusca').style.display = 'flex';
+        });
+
+        $('btnFecharBusca')?.addEventListener('click', () => {
+            $('btnAbrirBusca')?.classList.remove('aberto');
+            if ($('btnAbrirBusca')) $('btnAbrirBusca').style.display = 'flex';
+            if ($('inputBuscaLive')) { $('inputBuscaLive').style.display = 'none'; $('inputBuscaLive').value = ''; }
+            if ($('btnFecharBusca')) $('btnFecharBusca').style.display = 'none';
+        });
+
+        $('btnMicrofone')?.addEventListener('click', () => {
+            mudo = !mudo;
+            definirAtivo($('btnMicrofone'), mudo);
+            const icone = $('btnMicrofone')?.querySelector('.icone');
+            if (icone) icone.textContent = mudo ? '🔇' : '🎤';
+        });
+
+        $('btnChat')?.addEventListener('click', () => {
+            chatVisivel = !chatVisivel;
+            if ($('areaChat')) $('areaChat').style.display = chatVisivel ? 'flex' : 'none';
+            definirAtivo($('btnChat'), chatVisivel);
+            if (chatVisivel) $('anelNotif')?.classList.remove('piscando');
+        });
+
+        $('btnSair')?.addEventListener('click', () => {
+            definirAtivo($('btnSair'), true);
+            const confirmou = confirm('Sair da chamada?');
+            definirAtivo($('btnSair'), false);
+            if (confirmou) {
+                $('containerPrincipal')?.classList.remove('visivel', 'aberto');
+                menuAberto = false;
+                emChamada = false;
+                if ($('areaFotosChamada')) $('areaFotosChamada').style.display = 'none';
+                fecharLive();
+                if ($('statusConexao')) $('statusConexao').textContent = '⏳ Pronto para conectar';
+                if ($('btnLigar')) {
+                    $('btnLigar').style.background = 'linear-gradient(145deg, #22c55e, #16a34a)';
+                    $('btnLigar').textContent = '📞';
+                }
+            }
+        });
+
+        const caixaBuscaChat = document.querySelector('.busca-chat');
+        function limparDestaquesBusca() {
+            document.querySelectorAll('.mensagem-item.destaque-busca').forEach(m => m.classList.remove('destaque-busca'));
+            indiceBusca = -1;
+        }
+        $('btnLupaChat')?.addEventListener('click', () => {
+            caixaBuscaChat?.classList.add('aberta');
+            $('inputBusca')?.focus();
+        });
+        $('btnLimparBusca')?.addEventListener('click', () => {
+            caixaBuscaChat?.classList.remove('aberta');
+            if ($('inputBusca')) { $('inputBusca').value = ''; $('inputBusca').blur(); }
+            limparDestaquesBusca();
+        });
+        $('inputBusca')?.addEventListener('input', () => {
+            const termo = ($('inputBusca')?.value || '').trim().toLowerCase();
+            limparDestaquesBusca();
+            if (!termo) return;
+            document.querySelectorAll('.mensagem-item').forEach(msg => {
+                const corpo = msg.querySelector('.texto-mensagem');
+                if (corpo && corpo.textContent.toLowerCase().includes(termo)) msg.classList.add('destaque-busca');
+            });
+        });
+        $('inputBusca')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') $('btnLimparBusca')?.click();
+            else if (e.key === 'Enter') {
+                e.preventDefault();
+                const achadas = document.querySelectorAll('.mensagem-item.destaque-busca');
+                if (!achadas.length) return;
+                indiceBusca = (indiceBusca + 1) % achadas.length;
+                achadas[indiceBusca].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        });
+
+        $('btnPerfilInfo')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if ($('menuPerfil')) $('menuPerfil').style.display = $('menuPerfil').style.display !== 'block' ? 'block' : 'none';
+        });
+        document.addEventListener('click', (e) => {
+            if ($('menuPerfil') && !$('menuPerfil').contains(e.target) && e.target !== $('btnPerfilInfo')) $('menuPerfil').style.display = 'none';
+            if ($('btnAbrirStatus') && $('menuStatus') && !$('btnAbrirStatus').contains(e.target) && !$('menuStatus').contains(e.target)) {
+                menuStatusAberto = false;
+                $('menuStatus').style.display = 'none';
+            }
+        });
+
+        setInterval(() => {
+            if (!emChamada) return;
+            falandoSouEu = !falandoSouEu;
+            $('fotoVoce')?.classList.toggle('falando', falandoSouEu);
+            $('fotoEle')?.classList.toggle('falando', !falandoSouEu);
+        }, 4000);
+
+        function abrirOpcoesContato(id) {
+            const c = contatos.find(x => String(x.id) === String(id));
+            if (!c) return;
+            contatoSelecionado = c;
+            if ($('overlayContatoNome')) $('overlayContatoNome').textContent = c.nome;
+            $('overlayContato')?.classList.add('ativo');
+        }
+
+        $('overlayContato')?.addEventListener('click', (e) => {
+            if (e.target === $('overlayContato')) { $('overlayContato').classList.remove('ativo'); return; }
+            const botao = e.target.closest('[data-acao-contato]');
+            if (!botao || !contatoSelecionado) return;
+            const acao = botao.dataset.acaoContato;
+            const selecionado = contatoSelecionado;
+            $('overlayContato').classList.remove('ativo');
+            document.querySelector('[data-pagina="conversa"]')?.click();
+            selecionarContato({ id: selecionado.id, name: selecionado.nome });
+
+            if (acao === 'chat') {
+                garantirJanela();
+                if (!chatVisivel) $('btnChat')?.click();
+                $('inputMensagem')?.focus();
+            } else if (acao === 'ligacao') {
+                iniciarChamada();
+            } else if (acao === 'tela') {
+                garantirJanela();
+                if (!$('btnTela')?.classList.contains('ativo')) abrirLive($('btnTela'));
+            }
+        });
+        $('btnFecharOverlayContato')?.addEventListener('click', () => $('overlayContato')?.classList.remove('ativo'));
+
+        document.querySelectorAll('.menu-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('ativo'));
+                btn.classList.add('ativo');
+                document.querySelectorAll('#paginas > section').forEach(pg => pg.style.display = 'none');
+                const alvo = $('pag-' + btn.dataset.pagina);
+                if (alvo) alvo.style.display = btn.dataset.pagina === 'conversa' ? 'flex' : 'block';
+                if (btn.dataset.pagina === 'contatos') renderizarPaginaContatos();
+            });
+        });
+
+        $('buscaPaginaContatos')?.addEventListener('input', renderizarPaginaContatos);
+        $('listaPaginaContatos')?.addEventListener('click', (e) => {
+            const estrela = e.target.closest('.btn-favorito');
+            if (estrela) { alternarFavorito(estrela.dataset.id); return; }
+            const item = e.target.closest('.item-contato');
+            if (item) abrirOpcoesContato(item.dataset.id);
+        });
+
+        function aplicarStatus(chave) {
+            const info = STATUS_INFO[chave] || STATUS_INFO.disponivel;
+            const html = `<span style="width: 8px; height: 8px; border-radius: 50%; background: ${info.cor};"></span> ${info.nome}`;
+            if ($('textoStatus')) $('textoStatus').innerHTML = html;
+            if ($('perfilStatus')) $('perfilStatus').innerHTML = html;
+            if ($('meuStatus')) $('meuStatus').value = STATUS_INFO[chave] ? chave : 'disponivel';
+        }
+        function aplicarNome(nome) {
+            if ($('perfilNome')) $('perfilNome').textContent = nome || 'Usuário';
+        }
+
+        try {
+            if ($('meuNomePerfil')) $('meuNomePerfil').value = localStorage.getItem('guardian_shield_nome') || '';
+            aplicarNome($('meuNomePerfil')?.value || '');
+            aplicarStatus(localStorage.getItem('guardian_shield_status') || 'disponivel');
+            if ($('perfilId')) $('perfilId').textContent = localStorage.getItem('guardian_shield_id') || 'GS-ONLINE';
+        } catch (e) {}
+
+        $('salvarPerfil')?.addEventListener('click', () => {
+            const nomeLimpo = ($('meuNomePerfil')?.value || '').trim();
+            try {
+                localStorage.setItem('guardian_shield_nome', nomeLimpo);
+                localStorage.setItem('guardian_shield_status', $('meuStatus')?.value || 'disponivel');
+            } catch (e) {}
+            aplicarNome(nomeLimpo);
+            aplicarStatus($('meuStatus')?.value || 'disponivel');
+            $('salvarPerfil').textContent = '✓ Salvo!';
+            setTimeout(() => { $('salvarPerfil').textContent = 'Salvar'; }, 1500);
+        });
+
+        $('btnLigar')?.addEventListener('click', () => {
+            if ($('statusConexao')) $('statusConexao').textContent = '🔄 Conectando...';
+            setTimeout(() => {
+                if ($('statusConexao')) $('statusConexao').textContent = '✅ Conectado! Abrindo conversa...';
+                if ($('btnLigar')) {
+                    $('btnLigar').style.background = 'linear-gradient(145deg, #3b82f6, #2563eb)';
+                    $('btnLigar').textContent = '✓';
+                }
+                setTimeout(() => {
+                    document.querySelector('[data-pagina="conversa"]')?.click();
+                    iniciarChamada();
+                }, 800);
+            }, 1500);
+        });
 
         // Enviar pela entrada da flutuante
         const btnEnviarFlutuante = document.getElementById('btnEnviarFlutuante');
@@ -2487,12 +2162,6 @@
                     return toast('Não enviou: ' + error.message);
                 }
                 bolha(data);
-                canalSincronia.postMessage({
-                    origem: 'flutuante',
-                    texto: data.text,
-                    hora: hora(data.created_at || new Date().toISOString()),
-                    enviada: true
-                });
             });
 
             inputFlutuante.addEventListener('keydown', (e) => {
@@ -2503,14 +2172,12 @@
             });
         }
 
-        // Inicialização
+        // Inicialização independente com Supabase
         (async () => {
             const { data: { session } } = await sb.auth.getSession();
             if (!session) {
                 if (window.parent && window.parent !== window) {
                     window.parent.location.replace('index.html');
-                } else if ($('semMsgs')) {
-                    $('semMsgs').textContent = '🔒 Faça login para carregar contatos e mensagens';
                 }
                 return;
             }
@@ -2520,15 +2187,15 @@
             if (p && p.name) {
                 meuNome = p.name;
                 aplicarNome(p.name);
-                if (nomePerfil && !nomePerfil.value) nomePerfil.value = p.name;
+                if ($('meuNomePerfil') && !$('meuNomePerfil').value) $('meuNomePerfil').value = p.name;
             }
 
             await carregarContatos();
             iniciarRealtime();
 
-            if ($('btnEnviar')) $('btnEnviar').addEventListener('click', enviar);
-            if ($('mensagemInput')) {
-                $('mensagemInput').addEventListener('keydown', (e) => {
+            if ($('botaoEnviar')) $('botaoEnviar').addEventListener('click', enviar);
+            if ($('inputMensagem')) {
+                $('inputMensagem').addEventListener('keydown', (e) => {
                     if (e.key === 'Enter') { e.preventDefault(); enviar(); }
                 });
             }
@@ -2537,8 +2204,6 @@
         window.addEventListener('beforeunload', () => {
             if (canalDireto) sb.removeChannel(canalDireto);
         });
-
-        console.log('%c✨ Guardian Shield Pronto!', 'color: #10b981; font-weight: bold;');
     </script>
 </body>
 </html>
