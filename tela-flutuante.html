@@ -1493,27 +1493,96 @@
             (data || []).forEach(m => bolha(m));
         }
 
-        // Envia mensagem
-        async function enviar() {
-            const input = $('mensagemInput');
-            const texto = input ? input.value.trim() : '';
+        async function enviarTextoParaSupabase(texto, inputElement) {
+            const limpo = (texto || '').trim();
+            if (!limpo) return;
             if (!me?.id) return toast('Faça login primeiro');
-            if (!atual) return toast('Selecione um contato primeiro');
-            if (!texto) return;
+            if (!atual?.id) return toast('Selecione um contato primeiro');
 
-            input.value = '';
-            const { data, error } = await sb.from('chat_messages').insert({
-                sender_id: me.id,
-                recipient_id: atual.id,
-                text: texto
-            }).select().single();
+            if (inputElement) inputElement.value = '';
+
+            const { data, error } = await sb
+                .from('chat_messages')
+                .insert({
+                    sender_id: me.id,
+                    recipient_id: atual.id,
+                    text: limpo
+                })
+                .select()
+                .single();
 
             if (error) {
-                input.value = texto;
+                if (inputElement) inputElement.value = limpo;
                 return toast('Não enviou: ' + error.message);
             }
-            bolha(data);
+
+            if (data) {
+                bolha(data);
+            }
         }
+
+        function conectarEnvioChat() {
+            const inputChat = document.getElementById('inputMensagem');
+            const btnChat = document.getElementById('botaoEnviar');
+
+            if (btnChat && inputChat) {
+                btnChat.onclick = () => enviarTextoParaSupabase(inputChat.value, inputChat);
+                inputChat.onkeydown = (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        enviarTextoParaSupabase(inputChat.value, inputChat);
+                    }
+                };
+            }
+
+            const inputBaixo = document.getElementById('inputFlutuante');
+            const btnBaixo = document.getElementById('btnEnviarFlutuante');
+
+            if (btnBaixo && inputBaixo) {
+                btnBaixo.onclick = () => enviarTextoParaSupabase(inputBaixo.value, inputBaixo);
+                inputBaixo.onkeydown = (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        enviarTextoParaSupabase(inputBaixo.value, inputBaixo);
+                    }
+                };
+            }
+        }
+
+        conectarEnvioChat();
+
+        function abrirTelaFlutuanteDireto(abrirChat = true) {
+            const janelaEl = document.getElementById('containerPrincipal');
+            const menuEl = document.getElementById('menuControles');
+            const areaChatEl = document.getElementById('areaChat');
+            const btnChatEl = document.getElementById('btnChat');
+
+            if (!janelaEl) return;
+
+            janelaEl.classList.add('visivel', 'aberto');
+            menuAberto = true;
+
+            if (abrirChat && areaChatEl) {
+                chatVisivel = true;
+                areaChatEl.style.display = 'flex';
+                definirAtivo(btnChatEl, true);
+            }
+
+            if (typeof ajustarPosicaoMenu === 'function') {
+                setTimeout(ajustarPosicaoMenu, 50);
+            }
+        }
+
+        // Permite abrir direto via URL (?flutuante=1), postMessage da janela principal ou ao carregar a página
+        window.addEventListener('message', (event) => {
+            if (event.data && event.data.acao === 'abrir_flutuante') {
+                abrirTelaFlutuanteDireto(true);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            abrirTelaFlutuanteDireto(true);
+        });
 
         // Escuta mensagens novas em tempo real
         function iniciarRealtime() {
@@ -2139,39 +2208,6 @@
             }, 1500);
         });
 
-        // Enviar pela entrada da flutuante
-        const btnEnviarFlutuante = document.getElementById('btnEnviarFlutuante');
-        const inputFlutuante = document.getElementById('inputFlutuante');
-
-        if (btnEnviarFlutuante && inputFlutuante) {
-            btnEnviarFlutuante.addEventListener('click', async () => {
-                const texto = inputFlutuante.value.trim();
-                if (!me?.id) return toast('Faça login primeiro');
-                if (!atual) return toast('Selecione um contato primeiro');
-                if (!texto) return;
-
-                inputFlutuante.value = '';
-                const { data, error } = await sb.from('chat_messages').insert({
-                    sender_id: me.id,
-                    recipient_id: atual.id,
-                    text: texto
-                }).select().single();
-
-                if (error) {
-                    inputFlutuante.value = texto;
-                    return toast('Não enviou: ' + error.message);
-                }
-                bolha(data);
-            });
-
-            inputFlutuante.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    btnEnviarFlutuante.click();
-                }
-            });
-        }
-
         // Inicialização independente com Supabase
         (async () => {
             const { data: { session } } = await sb.auth.getSession();
@@ -2192,13 +2228,7 @@
 
             await carregarContatos();
             iniciarRealtime();
-
-            if ($('botaoEnviar')) $('botaoEnviar').addEventListener('click', enviar);
-            if ($('inputMensagem')) {
-                $('inputMensagem').addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); enviar(); }
-                });
-            }
+            conectarEnvioChat();
         })();
 
         window.addEventListener('beforeunload', () => {
