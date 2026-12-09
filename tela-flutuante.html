@@ -2208,6 +2208,101 @@
             }, 1500);
         });
 
+        // ==============================================
+        // 🔄 SINCRONIZAÇÃO COMPLETA DE CHAMADA — FLUTUANTE
+        // ==============================================
+        const CANAL_CHAMADA = new BroadcastChannel('gs_chamada');
+        let estadoChamadaLocal = { ativa: false, tipo: null, contato: null };
+
+        function mostrarTelaChamadaEntrante(nome, id) {
+            const quem = $('quemEstaChamando') || document.querySelector('.tela-chamada-entrante .quem-chamando');
+            if (quem) quem.textContent = `De: ${nome || 'Contato'}`;
+            const tela = $('telaChamada') || document.querySelector('.tela-chamada-entrante');
+            if (tela) {
+                tela.classList.remove('aceitando');
+                tela.classList.add('ativa');
+            }
+        }
+
+        function esconderTelaChamada() {
+            const tela = $('telaChamada') || document.querySelector('.tela-chamada-entrante');
+            if (tela) tela.classList.remove('ativa', 'aceitando');
+        }
+
+        CANAL_CHAMADA.onmessage = (event) => {
+            const { acao, contatoId, contatoNome, deOnde } = event.data || {};
+            if (deOnde === 'flutuante') return;
+
+            switch (acao) {
+                case 'chamada_iniciada':
+                    if (!estadoChamadaLocal.ativa) {
+                        mostrarTelaChamadaEntrante(contatoNome, contatoId);
+                        estadoChamadaLocal = { ativa: true, tipo: 'entrante', contato: contatoNome };
+                    }
+                    break;
+                case 'chamada_aceita':
+                    esconderTelaChamada();
+                    estadoChamadaLocal = { ativa: false };
+                    break;
+                case 'chamada_recusada':
+                case 'chamada_finalizada':
+                    esconderTelaChamada();
+                    estadoChamadaLocal = { ativa: false };
+                    break;
+            }
+        };
+
+        function avisarPrincipalIniciarChamada(contatoNome, contatoId) {
+            CANAL_CHAMADA.postMessage({
+                acao: 'chamada_iniciada',
+                contatoNome,
+                contatoId,
+                deOnde: 'flutuante'
+            });
+            estadoChamadaLocal = { ativa: true, tipo: 'saindo', contato: contatoNome };
+        }
+
+        function avisarChamadaAceita() {
+            CANAL_CHAMADA.postMessage({ acao: 'chamada_aceita', deOnde: 'flutuante' });
+            estadoChamadaLocal = { ativa: false };
+        }
+
+        function avisarChamadaFinalizada(tipo = 'recusada') {
+            CANAL_CHAMADA.postMessage({ acao: `chamada_${tipo}`, deOnde: 'flutuante' });
+            estadoChamadaLocal = { ativa: false };
+        }
+
+        const btnLigarSync = $('btnLigar') || document.querySelector('.btn-ligar');
+        if (btnLigarSync) {
+            btnLigarSync.addEventListener('click', () => {
+                const nomeContatoAtual = atual?.name || atual?.nome || $('nomeContato')?.textContent || document.querySelector('.nome-contato')?.textContent || 'Contato';
+                avisarPrincipalIniciarChamada(nomeContatoAtual, atual?.id ?? null);
+            });
+        }
+
+        const btnAceitarSync = $('btnAceitar') || document.querySelector('.btn-aceitar');
+        if (btnAceitarSync) {
+            btnAceitarSync.addEventListener('click', () => {
+                avisarChamadaAceita();
+            });
+        }
+
+        const btnRecusarSync = $('btnRecusar') || document.querySelector('.btn-recusar, .btn-desligar');
+        if (btnRecusarSync) {
+            btnRecusarSync.addEventListener('click', () => {
+                avisarChamadaFinalizada('recusada');
+            });
+        }
+
+        $('btnSair')?.addEventListener('click', () => {
+            avisarChamadaFinalizada('finalizada');
+        });
+
+        window.addEventListener('beforeunload', () => {
+            CANAL_CHAMADA.postMessage({ acao: 'chamada_finalizada', deOnde: 'flutuante' });
+            CANAL_CHAMADA.close();
+        });
+
         // Inicialização independente com Supabase
         (async () => {
             const { data: { session } } = await sb.auth.getSession();
