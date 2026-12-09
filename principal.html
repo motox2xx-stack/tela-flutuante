@@ -74,7 +74,6 @@ button { font:inherit; color:inherit; border:none; background:none; cursor:point
 .btn-enviar { background:#3B82F6; }
 .input-wrapper input { flex:1; background:transparent; border:none; color:#fff; font-size:.9rem; outline:none; padding:4px 0; }
 .menu-acoes { position:absolute; bottom:56px; left:0; background:#1E293B; border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:8px 0; box-shadow:0 10px 30px rgba(0,0,0,.35); z-index:100; display:none; min-width:200px; }
-.menu-acoes.ativo { display:block; }
 .menu-acao-item { padding:10px 16px; color:#CBD5E1; font-size:.85rem; cursor:pointer; }
 .menu-acao-item:hover { background:rgba(59,130,246,.15); color:#60A5FA; }
 
@@ -367,6 +366,7 @@ async function ligar(tipo) {
     } catch (e) { return toast('Sem permissão de câmera, microfone ou tela.'); }
     const c = peer.call('gs-' + atual.id, streamLocal, { metadata: { tipo, de: meuNome } });
     if (!c) { liberarMidia(); return toast('Não foi possível ligar.'); }
+    avisarFlutuanteIniciouChamada(atual.nome, atual.id);
     usarChamada(c, tipo);
     toast('Chamando ' + atual.nome + '…');
 }
@@ -391,13 +391,16 @@ function liberarMidia() {
     streamLocal = null;
 }
 
-function encerrar() {
+function encerrar(avisarFlutuante = true) {
     clearTimeout(timerChamada);
     const c = chamada; chamada = null;
     if (c) { try { c.close(); } catch (e) {} }
     liberarMidia();
     $('videoRemoto').srcObject = null; $('videoLocal').srcObject = null;
     $('painelChamada').hidden = true;
+    if (avisarFlutuante && typeof avisarFlutuanteChamadaFinalizada === 'function') {
+        avisarFlutuanteChamadaFinalizada('finalizada');
+    }
 }
 
 function recebida(c) {
@@ -411,6 +414,7 @@ function recebida(c) {
 
 $('aceitar').addEventListener('click', async () => {
     const c = pendente; pendente = null; $('modalChamada').hidden = true;
+    avisarFlutuanteChamadaAceita();
     if (!c) return;
     const tipo = (c.metadata || {}).tipo;
     const origem = [...contatos.values()].find((x) => 'gs-' + x.id === c.peer);
@@ -430,11 +434,12 @@ $('aceitar').addEventListener('click', async () => {
 $('recusar').addEventListener('click', () => {
     const c = pendente; pendente = null; $('modalChamada').hidden = true;
     if (c) c.close();
+    avisarFlutuanteChamadaFinalizada('recusada');
 });
 $('acaoAudio').addEventListener('click', () => ligar('audio'));
 $('acaoVideo').addEventListener('click', () => ligar('video'));
 $('acaoTela').addEventListener('click', () => ligar('tela'));
-$('desligar').addEventListener('click', encerrar);
+$('desligar').addEventListener('click', () => encerrar(true));
 $('btnMudo').addEventListener('click', () => {
     if (!streamLocal) return;
     const tracks = streamLocal.getAudioTracks();
@@ -442,6 +447,76 @@ $('btnMudo').addEventListener('click', () => {
     const mudo = tracks[0].enabled;
     tracks.forEach((t) => { t.enabled = !mudo; });
     $('btnMudo').textContent = mudo ? '🔇 Ativar mic' : '🎤 Mudo';
+});
+
+// ==============================================
+// 🔄 SINCRONIZAÇÃO COMPLETA DE CHAMADA — PRINCIPAL
+// ==============================================
+const CANAL_CHAMADA = new BroadcastChannel('gs_chamada');
+let estadoChamadaPrincipal = { ativa: false };
+
+function mostrarChamadaEntrante(nome, id) {
+    const quemEl = $('quem');
+    if (quemEl) quemEl.textContent = (nome || 'Contato') + ' — chamada';
+    const modal = $('modalChamada');
+    if (modal) modal.hidden = false;
+    console.log('[Principal] Mostrando chamada de:', nome, id);
+}
+
+function esconderChamada() {
+    const modal = $('modalChamada');
+    if (modal) modal.hidden = true;
+    console.log('[Principal] Escondendo chamada');
+}
+
+CANAL_CHAMADA.onmessage = (event) => {
+    const { acao, contatoNome, contatoId, deOnde } = event.data || {};
+    if (deOnde === 'principal') return;
+
+    switch (acao) {
+        case 'chamada_iniciada':
+            if (!estadoChamadaPrincipal.ativa) {
+                console.log('[Principal] Chamada iniciada na flutuante:', contatoNome);
+                mostrarChamadaEntrante(contatoNome, contatoId);
+                estadoChamadaPrincipal.ativa = true;
+            }
+            break;
+        case 'chamada_aceita':
+            esconderChamada();
+            estadoChamadaPrincipal.ativa = false;
+            break;
+        case 'chamada_recusada':
+        case 'chamada_finalizada':
+            esconderChamada();
+            if (chamada) encerrar(false);
+            estadoChamadaPrincipal.ativa = false;
+            break;
+    }
+};
+
+function avisarFlutuanteIniciouChamada(nomeContato, idContato) {
+    CANAL_CHAMADA.postMessage({
+        acao: 'chamada_iniciada',
+        contatoNome: nomeContato,
+        contatoId: idContato,
+        deOnde: 'principal'
+    });
+    estadoChamadaPrincipal.ativa = true;
+}
+
+function avisarFlutuanteChamadaAceita() {
+    CANAL_CHAMADA.postMessage({ acao: 'chamada_aceita', deOnde: 'principal' });
+    estadoChamadaPrincipal.ativa = false;
+}
+
+function avisarFlutuanteChamadaFinalizada(tipo = 'recusada') {
+    CANAL_CHAMADA.postMessage({ acao: `chamada_${tipo}`, deOnde: 'principal' });
+    estadoChamadaPrincipal.ativa = false;
+}
+
+window.addEventListener('beforeunload', () => {
+    CANAL_CHAMADA.postMessage({ acao: 'chamada_finalizada', deOnde: 'principal' });
+    CANAL_CHAMADA.close();
 });
 
 /* ---------- Sair ---------- */
